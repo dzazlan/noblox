@@ -14,13 +14,13 @@ export const RARITY = {
 
 // shape: how the plant is drawn. multi: keeps producing fruit. fruits: max fruits on the plant.
 export const CROPS = [
-  { id: 'carrot',     name: 'Carrot',      rarity: 'common',    price: 10,       sell: 18,     grow: 40,   multi: false, weight: 0.25, shape: 'root',   color: '#ff8a1f', leaf: '#4caf50' },
-  { id: 'strawberry', name: 'Strawberry',  rarity: 'common',    price: 50,       sell: 14,     grow: 60,   multi: true,  regrow: 30,  fruits: 5, weight: 0.3,  shape: 'bush',  color: '#e8323c', leaf: '#3f9a3f' },
-  { id: 'blueberry',  name: 'Blueberry',   rarity: 'uncommon',  price: 400,      sell: 18,     grow: 90,   multi: true,  regrow: 40,  fruits: 6, weight: 0.2,  shape: 'bush',  color: '#3b5bd6', leaf: '#2f7d4a' },
-  { id: 'tulip',      name: 'Orange Tulip',rarity: 'uncommon',  price: 600,      sell: 767,    grow: 80,   multi: false, weight: 0.05, shape: 'flower', color: '#ff8a1f', leaf: '#4caf50' },
-  { id: 'tomato',     name: 'Tomato',      rarity: 'rare',      price: 800,      sell: 27,     grow: 120,  multi: true,  regrow: 50,  fruits: 5, weight: 0.45, shape: 'vine',  color: '#e53935', leaf: '#3f9a3f' },
-  { id: 'daffodil',   name: 'Daffodil',    rarity: 'rare',      price: 1000,     sell: 903,    grow: 120,  multi: false, weight: 0.16, shape: 'flower', color: '#ffe23f', leaf: '#4caf50' },
-  { id: 'corn',       name: 'Corn',        rarity: 'rare',      price: 1300,     sell: 36,     grow: 150,  multi: true,  regrow: 60,  fruits: 3, weight: 1.9,  shape: 'stalk', color: '#ffd23f', leaf: '#6aa84f' },
+  { id: 'carrot',     name: 'Carrot',      rarity: 'common',    price: 10,       sell: 30,     grow: 25,   multi: false, weight: 0.25, shape: 'root',   color: '#ff8a1f', leaf: '#4caf50' },
+  { id: 'strawberry', name: 'Strawberry',  rarity: 'common',    price: 50,       sell: 25,     grow: 40,   multi: true,  regrow: 20,  fruits: 5, weight: 0.3,  shape: 'bush',  color: '#e8323c', leaf: '#3f9a3f' },
+  { id: 'blueberry',  name: 'Blueberry',   rarity: 'uncommon',  price: 300,      sell: 45,     grow: 60,   multi: true,  regrow: 30,  fruits: 6, weight: 0.2,  shape: 'bush',  color: '#3b5bd6', leaf: '#2f7d4a' },
+  { id: 'tulip',      name: 'Orange Tulip',rarity: 'uncommon',  price: 500,      sell: 767,    grow: 60,   multi: false, weight: 0.05, shape: 'flower', color: '#ff8a1f', leaf: '#4caf50' },
+  { id: 'tomato',     name: 'Tomato',      rarity: 'rare',      price: 700,      sell: 70,     grow: 90,   multi: true,  regrow: 40,  fruits: 5, weight: 0.45, shape: 'vine',  color: '#e53935', leaf: '#3f9a3f' },
+  { id: 'daffodil',   name: 'Daffodil',    rarity: 'rare',      price: 900,      sell: 903,    grow: 90,  multi: false, weight: 0.16, shape: 'flower', color: '#ffe23f', leaf: '#4caf50' },
+  { id: 'corn',       name: 'Corn',        rarity: 'rare',      price: 1200,     sell: 110,    grow: 120,  multi: true,  regrow: 50,  fruits: 3, weight: 1.9,  shape: 'stalk', color: '#ffd23f', leaf: '#6aa84f' },
   { id: 'watermelon', name: 'Watermelon',  rarity: 'epic',      price: 2500,     sell: 2708,   grow: 240,  multi: false, weight: 7,    shape: 'melon',  color: '#2e8b3a', leaf: '#4caf50' },
   { id: 'pumpkin',    name: 'Pumpkin',     rarity: 'epic',      price: 3000,     sell: 3069,   grow: 270,  multi: false, weight: 6,    shape: 'melon',  color: '#ff8a1f', leaf: '#4caf50' },
   { id: 'apple',      name: 'Apple',       rarity: 'legendary', price: 3250,     sell: 248,    grow: 360,  multi: true,  regrow: 90,  fruits: 6, weight: 2.8,  shape: 'tree',  color: '#e53935', leaf: '#3a8f3a' },
@@ -92,9 +92,9 @@ export const GEAR = [
   { id: 'sprinkler', name: 'Sprinkler',        price: 20000,  desc: 'Place it: plants nearby grow 50% faster for 5 minutes.', icon: '💦', radius: 6, time: 300, growth: 1.5, luck: 1 },
   { id: 'gsprink',   name: 'Golden Sprinkler', price: 120000, desc: 'Plants nearby grow 2× faster and get Gold more often for 5 minutes.', icon: '✨', radius: 7, time: 300, growth: 2, luck: 3 },
   { id: 'egg',       name: 'Pet Egg',          price: 5000,   desc: 'Hatches into a garden pet that helps you.', icon: '🥚', hatch: 60 },
-  { id: 'bed',       name: 'Bigger Garden',    price: 1000,   desc: 'Add another planting bed to your garden.', icon: '🟫' },
+  { id: 'bed',       name: 'Bigger Garden',    price: 1000,   desc: 'Add another big planting bed (40 spots) to your garden.', icon: '🟫' },
 ];
-export const BED_PRICES = [1000, 15000, 150000, 1500000];
+export const BED_PRICES = [500, 5000, 40000, 300000]; // beds 5..8
 
 export const PETS = [
   { id: 'bunny', name: 'Bunny', chance: 0.45, desc: 'Carrots and Strawberries sell for 50% more.', color: '#f2efe9' },
@@ -102,4 +102,15 @@ export const PETS = [
   { id: 'bee',   name: 'Bee',   chance: 0.2,  desc: 'Sometimes pollinates fruit (Pollinated ×3).',  color: '#ffd23f' },
 ];
 
-export const START = { coins: 20, seeds: { carrot: 0 }, beds: 2 };
+export const START = { coins: 100, seeds: { carrot: 0 }, beds: 4 };
+export const MAX_BEDS = 8;
+
+// Easy, fun ways to earn coins
+export const QUESTS = [
+  { type: 'harvest',   text: n => `Harvest ${n} crops`,            n: [3, 5, 8, 12] },
+  { type: 'plant',     text: n => `Plant ${n} seeds`,              n: [2, 3, 5] },
+  { type: 'coins',     text: n => `Pick up ${n} shiny coins`,      n: [3, 5, 8] },
+  { type: 'butterfly', text: n => `Catch ${n} golden butterfl${n > 1 ? 'ies' : 'y'}`, n: [1, 2, 3] },
+  { type: 'sell',      text: n => `Sell crops ${n} time${n > 1 ? 's' : ''}`, n: [1, 2] },
+  { type: 'water',     text: n => `Water ${n} plants`,             n: [2, 4] },
+];

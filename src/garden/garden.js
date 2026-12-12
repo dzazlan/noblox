@@ -3,15 +3,15 @@
 import * as THREE from 'three';
 import * as M from '../engine/models.js';
 import * as G from './models.js';
-import { CROPS, crop, RARITY, WEATHER, GEAR, PETS, BED_PRICES, VARIANTS, MUTATIONS, fruitValue, rollFruit, addMutation, fruitLabel, START } from './data.js';
+import { CROPS, crop, RARITY, WEATHER, GEAR, PETS, BED_PRICES, VARIANTS, MUTATIONS, fruitValue, rollFruit, addMutation, fruitLabel, START, QUESTS, MAX_BEDS } from './data.js';
 
-const CELL = 2, COLS = 6, ROWS = 4;
+const CELL = 2, COLS = 8, ROWS = 5;
 const R = 0.6;
 const now = () => Date.now();
 
 export function newGardenState() {
   return {
-    v: 1, coins: START.coins, seeds: {}, gear: { shovel: 1 }, beds: START.beds,
+    v: 3, coins: START.coins, seeds: {}, gear: { shovel: 1 }, beds: START.beds,
     plants: [], inventory: [], sprinklers: [], eggs: [], pets: [], pet: null,
     weather: { id: 'sunny', until: 0 }, shop: { slot: -1, bought: {} }, lastSeen: now(), pupAt: now(), stats: { harvested: 0, earned: 0 },
   };
@@ -31,9 +31,18 @@ export class GardenGame {
     this.selected = 0;
     this.plantMeshes = new Map();
     this.buildWorld();
-    this.player = { pos: new THREE.Vector3(0, 0, 8), vel: new THREE.Vector3(), yaw: Math.PI, grounded: true };
+    this.player = { pos: new THREE.Vector3(0, 0, -14), vel: new THREE.Vector3(), yaw: Math.PI, grounded: true };
     this.avatar = M.makeAvatar(app.profile.avatar); this.scene.add(this.avatar);
     this.camYaw = 0; this.camPitch = 0.55; this.camDist = 12;
+    this.pickups = []; this.butterflies = []; this.pickupT = 3; this.flyT = 8;
+    if (!state.v || state.v < 2) { state.coins += 500; this.gift500 = true; }
+    if (!state.v || state.v < 3) { // bigger beds: remap old 6x4 cells to 8x5, at least 4 beds
+      for (const p of state.plants) { const cx = p.cell % 6, cz = Math.floor(p.cell / 6); p.cell = cz * COLS + cx; }
+      state.beds = Math.max(START.beds, state.beds);
+      state.v = 3;
+    }
+    if (!state.quest || (state.quest.type === 'water' && !(state.gear.can >= 4))) this.newQuest();
+    this.buildChest();
     this.ui.hud.classList.add('garden');
     this.buildHud();
     this.syncShop();
@@ -63,22 +72,22 @@ export class GardenGame {
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(300, 300), new THREE.MeshLambertMaterial({ map: gt }));
     ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; s.add(ground);
     // path to the shops
-    const path = new THREE.Mesh(new THREE.PlaneGeometry(4, 30), new THREE.MeshLambertMaterial({ color: '#d8c49a' }));
-    path.rotation.x = -Math.PI / 2; path.position.set(0, 0.02, -14); s.add(path);
-    const road = new THREE.Mesh(new THREE.PlaneGeometry(60, 5), new THREE.MeshLambertMaterial({ color: '#d8c49a' }));
-    road.rotation.x = -Math.PI / 2; road.position.set(0, 0.02, -30); s.add(road);
+    const path = new THREE.Mesh(new THREE.PlaneGeometry(5, 66), new THREE.MeshLambertMaterial({ color: '#d8c49a' }));
+    path.rotation.x = -Math.PI / 2; path.position.set(0, 0.02, -3); s.add(path);
+    const road = new THREE.Mesh(new THREE.PlaneGeometry(70, 5), new THREE.MeshLambertMaterial({ color: '#d8c49a' }));
+    road.rotation.x = -Math.PI / 2; road.position.set(0, 0.02, -34); s.add(road);
     // fence around the garden
-    for (const [x, z, len, rot] of [[0, 21, 38, 0], [-19, 1.5, 39, Math.PI / 2], [19, 1.5, 39, Math.PI / 2], [-11, -18, 16, 0], [11, -18, 16, 0]]) {
+    for (const [x, z, len, rot] of [[0, 33, 50, 0], [-25, 6.5, 53, Math.PI / 2], [25, 6.5, 53, Math.PI / 2], [-14.5, -20, 21, 0], [14.5, -20, 21, 0]]) {
       const f = G.makeFence(len); f.position.set(x, 0, z); f.rotation.y = rot; s.add(f);
     }
     // trees around
     const rng = seeded(42);
-    for (let i = 0; i < 26; i++) { const t = G.makeTree(); const a = rng() * Math.PI * 2, r = 45 + rng() * 40; t.position.set(Math.cos(a) * r, 0, Math.sin(a) * r); t.scale.setScalar(0.8 + rng() * 0.8); s.add(t); }
+    for (let i = 0; i < 26; i++) { const t = G.makeTree(); const a = rng() * Math.PI * 2, r = 55 + rng() * 40; t.position.set(Math.cos(a) * r, 0, Math.sin(a) * r); t.scale.setScalar(0.8 + rng() * 0.8); s.add(t); }
     // stalls
     this.stalls = [
-      { id: 'seeds', title: '🌱 SEEDS', color: '#4caf50', x: -14, z: -34 },
-      { id: 'sell', title: '💰 SELL', color: '#ffb020', x: 0, z: -34 },
-      { id: 'gear', title: '🧰 GEAR', color: '#3a7de8', x: 14, z: -34 },
+      { id: 'seeds', title: '🌱 SEEDS', color: '#4caf50', x: -14, z: -40 },
+      { id: 'sell', title: '💰 SELL', color: '#ffb020', x: 0, z: -40 },
+      { id: 'gear', title: '🧰 GEAR', color: '#3a7de8', x: 14, z: -40 },
     ];
     const keeper = { seeds: { shirt: '#3f9a3f', pants: '#5a3a22', hair: 'cap' }, sell: { shirt: '#ffb020', pants: '#2a4a8a', hair: 'bun', hairColor: '#1a1a1a' }, gear: { shirt: '#3a7de8', pants: '#333', hair: 'spiky', hairColor: '#c0502a' } };
     for (const st of this.stalls) {
@@ -111,7 +120,7 @@ export class GardenGame {
 
   bedOrigin(i) { // top-left corner of bed i
     const col = i % 2, row = Math.floor(i / 2);
-    return new THREE.Vector3(col === 0 ? -15 : 3, 0, -12 + row * 11);
+    return new THREE.Vector3(col === 0 ? -20 : 4, 0, -16 + row * 12);
   }
   buildBeds() {
     this.bedGroup.clear();
@@ -228,8 +237,8 @@ export class GardenGame {
   }
   buyGear(id) {
     const g = GEAR.find(q => q.id === id), st = this.state;
-    const price = id === 'bed' ? BED_PRICES[st.beds - 2] : g.price;
-    if (id === 'bed' && st.beds >= 6) return this.toast('Your garden is as big as it can be!');
+    const price = id === 'bed' ? BED_PRICES[st.beds - START.beds] : g.price;
+    if (id === 'bed' && st.beds >= MAX_BEDS) return this.toast('Your garden is as big as it can be!');
     if (st.coins < price) return this.toast('Not enough coins yet!');
     st.coins -= price;
     if (id === 'bed') { st.beds++; this.buildBeds(); this.refreshPlants(true); this.toast('Your garden got bigger! 🟫'); }
@@ -243,7 +252,7 @@ export class GardenGame {
     if (!st.inventory.length) return this.toast('Your basket is empty — harvest some crops first!');
     let total = 0;
     for (const f of st.inventory) total += this.sellValue(f);
-    st.coins += total; st.stats.earned += total; st.inventory = [];
+    st.coins += total; st.stats.earned += total; st.inventory = []; this.questProgress('sell');
     this.sound.win(); this.toast(`Sold everything for 🪙 ${total.toLocaleString()}!`, 3); this.renderHud(); this.persist();
     return total;
   }
@@ -291,6 +300,8 @@ export class GardenGame {
   meshAnchors(pl) { const m = this.plantMeshes.get(pl); return m ? m.userData.anchors : []; }
 
   currentAction() {
+    if (this.chestReady() && Math.hypot(this.player.pos.x - this.chest.position.x, this.player.pos.z - this.chest.position.z) < 3.5)
+      return { label: '🎁 Open your daily gift!', go: () => this.openChest() };
     const stall = this.nearestStall();
     if (stall) return { label: { seeds: 'Open the Seed Shop', sell: 'Sell your crops', gear: 'Open the Gear Shop' }[stall.id], go: () => this.app.openGardenPanel(this, stall.id) };
     const ripe = this.nearestRipe();
@@ -320,14 +331,14 @@ export class GardenGame {
     }
     return null;
   }
-  inGarden(p) { return p.x > -18 && p.x < 18 && p.z > -17 && p.z < 20; }
+  inGarden(p) { return p.x > -24 && p.x < 24 && p.z > -19 && p.z < 32; }
 
   plant(id, tc) {
     const st = this.state, c = crop(id);
     st.seeds[id]--; if (!st.seeds[id]) delete st.seeds[id];
     const p = { bed: tc.bed, cell: tc.cell, crop: id, plantedAt: now(), boost: 0 };
     if (!c.multi) p.fruit = rollFruit(id, Math.random, this.luckAt(p));
-    st.plants.push(p);
+    st.plants.push(p); this.questProgress('plant');
     this.sound.step(0.15); this.sound.beep();
     this.refreshPlants(); this.renderHud(); this.persist();
   }
@@ -335,7 +346,7 @@ export class GardenGame {
     const st = this.state, c = crop(plant.crop);
     if (st.inventory.length >= 200) return this.toast('Your basket is full (200)! Go sell your crops first.');
     const item = { crop: c.id, weight: fruit.weight, variant: fruit.variant, muts: [...(fruit.muts || [])] };
-    st.inventory.push(item); st.stats.harvested++;
+    st.inventory.push(item); st.stats.harvested++; this.questProgress('harvest');
     if (c.multi) { Object.assign(fruit, { bornAt: now(), boost: 0, ...rollFruit(c.id, Math.random, this.luckAt(plant)) }); }
     else st.plants.splice(st.plants.indexOf(plant), 1);
     this.sound.cheese();
@@ -346,7 +357,7 @@ export class GardenGame {
   water(pl) {
     const st = this.state; st.gear.can--; if (!st.gear.can) delete st.gear.can;
     const c = crop(pl.crop);
-    pl.boost = (pl.boost || 0) + Math.max(8, c.grow * 0.06);
+    pl.boost = (pl.boost || 0) + Math.max(8, c.grow * 0.06); this.questProgress('water');
     if (pl.fruits) for (const f of pl.fruits) f.boost = (f.boost || 0) + Math.max(5, (c.regrow || 30) * 0.08);
     this.sound.fizz(); this.toast('Splash! It grew a little faster.'); this.splash(this.cellCenter(pl.bed, pl.cell));
     this.renderHud(); this.persist();
@@ -438,8 +449,109 @@ export class GardenGame {
     if (away > 60 && st.plants.length) {
       const t = away > 3600 ? `${Math.floor(away / 3600)}h ${Math.floor(away % 3600 / 60)}m` : `${Math.floor(away / 60)} min`;
       setTimeout(() => this.toast(`🌱 Welcome back! Your garden kept growing for ${t}. ${ready ? `${ready} crop${ready > 1 ? 's are' : ' is'} ready to harvest!` : ''}`, 5), 800);
-    } else if (!st.plants.length && !Object.keys(st.seeds).length && st.coins <= 20) {
-      setTimeout(() => this.toast('Welcome to Garden Grove! Walk to the 🌱 SEEDS stall and buy some carrot seeds.', 5), 800);
+    } else if (!st.plants.length && !Object.keys(st.seeds).length && st.coins <= 100) {
+      setTimeout(() => this.toast('Welcome to Garden Grove! Open your 🎁 gift by the gate, then buy seeds at the 🌱 SEEDS stall.', 5), 800);
+    }
+    if (this.gift500) setTimeout(() => this.toast('🎉 Thank-you gift: +🪙 500! Look out for shiny coins, golden butterflies and your daily 🎁.', 5), 6500);
+  }
+
+  // ---------------------------------------------------------------- fun ways to earn coins
+  coinScale() { return Math.max(1, Math.round((this.state.stats.earned || 0) / 2000)); }
+  give(amount, msg) {
+    this.state.coins += amount; this.sound.cheese(); this.toast(`${msg} +🪙 ${amount.toLocaleString()}`, 2.4); this.hudSig = null; this.persist();
+  }
+  newQuest() {
+    const pool = QUESTS.filter(x => x.type !== 'water' || (this.state.gear.can || 0) >= 4);
+    const q = pool[Math.floor(Math.random() * pool.length)];
+    const n = q.n[Math.floor(Math.random() * q.n.length)];
+    const reward = Math.round((40 + n * 35) * (1 + Math.min(20, this.coinScale()) * 0.5) / 10) * 10;
+    this.state.quest = { type: q.type, n, have: 0, reward };
+    this.hudSig = null;
+  }
+  questText() { const q = this.state.quest; return q ? QUESTS.find(x => x.type === q.type).text(q.n) : ''; }
+  questProgress(type, k = 1) {
+    const q = this.state.quest; if (!q || q.type !== type) return;
+    q.have = Math.min(q.n, q.have + k); this.hudSig = null;
+    if (q.have >= q.n) {
+      const r = q.reward; this.state.coins += r; this.sound.win();
+      this.toast(`⭐ Quest done: ${this.questText()}! +🪙 ${r.toLocaleString()}`, 3.5);
+      this.newQuest(); this.persist();
+    }
+  }
+  today() { const d = new Date(now()); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; }
+  chestReady() { return (this.state.daily?.last || '') !== this.today(); }
+  buildChest() {
+    const g = new THREE.Group();
+    const wood = new THREE.MeshLambertMaterial({ color: '#a0602a' }), gold = new THREE.MeshLambertMaterial({ color: '#ffd23f', emissive: '#4a3500' });
+    const base = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.9, 1.1), wood); base.position.y = 0.45; g.add(base);
+    const lid = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.4, 1.15), wood); lid.position.y = 1.1; g.add(lid);
+    for (const x of [-0.6, 0.6]) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.15, 1.35, 1.18), gold); b.position.set(x, 0.68, 0); g.add(b); }
+    const lock = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.3, 0.1), gold); lock.position.set(0, 0.85, 0.6); g.add(lock);
+    g.position.set(5, 0, -17.5); g.rotation.y = -Math.PI / 2; g.userData.lid = lid;
+    this.scene.add(g); this.chest = g;
+  }
+  openChest() {
+    const st = this.state, d = st.daily || { last: '', streak: 0 };
+    const y = new Date(now() - 86400000); const yesterday = `${y.getFullYear()}-${y.getMonth() + 1}-${y.getDate()}`;
+    const streak = d.last === yesterday ? Math.min(7, d.streak + 1) : 1;
+    st.daily = { last: this.today(), streak };
+    const coins = 150 * streak * Math.min(10, this.coinScale());
+    const pool = CROPS.filter(c => ['common', 'uncommon', 'rare', 'epic'].includes(c.rarity) && (streak >= 4 || c.rarity !== 'epic'));
+    const seed = pool[Math.floor(Math.random() * pool.length)];
+    st.seeds[seed.id] = (st.seeds[seed.id] || 0) + (seed.rarity === 'common' ? 3 : 1);
+    st.coins += coins; this.sound.win(); this.hudSig = null;
+    this.toast(`🎁 Day ${streak} gift: +🪙 ${coins.toLocaleString()} and ${seed.rarity === 'common' ? '3 ' : 'a '}${seed.name} seed${seed.rarity === 'common' ? 's' : ''}! Come back tomorrow for a bigger gift.`, 5);
+    this.persist();
+  }
+  spawnPickup() {
+    const spots = () => { const a = Math.random(); return a < 0.65 ? new THREE.Vector3(-22 + Math.random() * 44, 0, -18 + Math.random() * 48) : new THREE.Vector3(-28 + Math.random() * 56, 0, -35.5 + Math.random() * 3); };
+    let p; for (let i = 0; i < 10; i++) { p = spots(); if (!this.cellAt(p)) break; }
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.12, 18), new THREE.MeshLambertMaterial({ color: '#ffd23f', emissive: '#6a4a00' }));
+    m.rotation.x = Math.PI / 2; m.position.set(p.x, 1, p.z); m.castShadow = true; this.scene.add(m);
+    const big = Math.random() < 0.15;
+    if (big) m.scale.setScalar(1.6);
+    this.pickups.push({ m, value: Math.round((big ? 60 : 15) * (0.8 + Math.random() * 0.6) * Math.min(25, this.coinScale())) });
+  }
+  spawnButterfly(rainbow) {
+    const g = new THREE.Group();
+    const col = rainbow ? '#ff6bd6' : '#ffd23f';
+    for (const s of [-1, 1]) { const w = new THREE.Mesh(new THREE.CircleGeometry(0.45, 6), new THREE.MeshLambertMaterial({ color: col, emissive: rainbow ? '#4a1040' : '#5a4000', side: THREE.DoubleSide })); w.position.x = s * 0.35; w.rotation.x = -Math.PI / 2; w.userData.side = s; g.add(w); }
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.5, 5), new THREE.MeshLambertMaterial({ color: '#3a2a10' })); body.rotation.x = Math.PI / 2; g.add(body);
+    const c = new THREE.Vector3(-20 + Math.random() * 40, 0, -15 + Math.random() * 44);
+    g.position.set(c.x, 1.6, c.z); this.scene.add(g);
+    this.butterflies.push({ g, c, a: Math.random() * 6, r: 2 + Math.random() * 3, rainbow, life: 60 });
+  }
+  updateFun(dt) {
+    const p = this.player.pos;
+    this.pickupT -= dt; this.flyT -= dt;
+    if (this.pickupT <= 0) { this.pickupT = 12 + Math.random() * 8; if (this.pickups.length < 8) this.spawnPickup(); }
+    if (this.flyT <= 0) { this.flyT = 35 + Math.random() * 25; if (this.butterflies.length < 2) this.spawnButterfly(Math.random() < 0.12); }
+    for (let i = this.pickups.length - 1; i >= 0; i--) {
+      const k = this.pickups[i]; k.m.rotation.z += dt * 3; k.m.position.y = 1 + Math.sin(this.time * 3 + i) * 0.2;
+      if (Math.hypot(p.x - k.m.position.x, p.z - k.m.position.z) < 1.4 && p.y < 3) {
+        this.scene.remove(k.m); this.pickups.splice(i, 1); this.give(k.value, '✨ Shiny coin!'); this.questProgress('coins');
+      }
+    }
+    for (let i = this.butterflies.length - 1; i >= 0; i--) {
+      const b = this.butterflies[i]; b.a += dt * 0.8; b.life -= dt;
+      b.g.position.set(b.c.x + Math.cos(b.a) * b.r, 1.4 + Math.sin(this.time * 2 + i) * 0.6, b.c.z + Math.sin(b.a * 1.3) * b.r);
+      b.g.rotation.y = -b.a;
+      b.g.children.forEach(w => { if (w.userData.side) w.rotation.y = w.userData.side * Math.sin(this.time * 18) * 0.9; });
+      const d = Math.hypot(p.x - b.g.position.x, p.z - b.g.position.z);
+      if (d < 1.6 && Math.abs((p.y + 1.3) - b.g.position.y) < 1.6) {
+        this.scene.remove(b.g); this.butterflies.splice(i, 1); this.questProgress('butterfly');
+        if (b.rainbow) {
+          const pool = CROPS.filter(c => ['epic', 'legendary'].includes(c.rarity)); const c = pool[Math.floor(Math.random() * pool.length)];
+          this.state.seeds[c.id] = (this.state.seeds[c.id] || 0) + 1; this.sound.win(); this.hudSig = null;
+          this.toast(`🌈 Rainbow butterfly! You got a ${c.name} seed!`, 3.5); this.persist();
+        } else this.give(Math.round(120 * Math.min(25, this.coinScale()) * (0.8 + Math.random() * 0.5)), '🦋 Golden butterfly!');
+      } else if (b.life <= 0) { this.scene.remove(b.g); this.butterflies.splice(i, 1); }
+    }
+    if (this.chest) {
+      const ready = this.chestReady();
+      this.chest.userData.lid.rotation.x = ready ? Math.sin(this.time * 3) * 0.05 : -1.1;
+      this.chest.userData.lid.position.z = ready ? 0 : -0.35;
+      this.chest.position.y = ready ? Math.abs(Math.sin(this.time * 2)) * 0.15 : 0;
     }
   }
 
@@ -503,6 +615,7 @@ export class GardenGame {
     if (this.input.consumeUse() && act && act.go && act.can !== false) act.go();
     this.updateCamera();
     this.updateFx(dt);
+    this.updateFun(dt);
     this.renderHud();
   }
 
@@ -582,6 +695,8 @@ export class GardenGame {
     const hud = this.ui.hud;
     this.ui.weather = hud.querySelector('#gweather') || hud.appendChild(Object.assign(document.createElement('div'), { id: 'gweather' }));
     this.ui.hotbar = hud.querySelector('#hotbar') || hud.appendChild(Object.assign(document.createElement('div'), { id: 'hotbar' }));
+    this.ui.quest = hud.querySelector('#gquest') || hud.appendChild(Object.assign(document.createElement('div'), { id: 'gquest' }));
+    this.ui.quest.style.display = '';
     this.ui.bag = hud.querySelector('#gbag') || hud.appendChild(Object.assign(document.createElement('button'), { id: 'gbag', className: 'tbtn' }));
     this.ui.weather.style.display = this.ui.hotbar.style.display = this.ui.bag.style.display = '';
     const stop = e => { e.stopPropagation(); };
@@ -594,12 +709,14 @@ export class GardenGame {
   }
   renderHud() {
     const st = this.state, items = this.hotbarItems();
-    const sig = [st.coins, st.inventory.length, this.selected, ...items.map(i => i.id + i.count)].join('|');
+    const q = st.quest;
+    const sig = [st.coins, st.inventory.length, this.selected, q && q.type + q.have + q.n, ...items.map(i => i.id + i.count)].join('|');
     if (sig === this.hudSig) return;
     this.hudSig = sig;
     this.ui.counters.innerHTML = `<div class="ctr"><span style="font-size:30px">🪙</span><b>${st.coins.toLocaleString()}</b></div>`;
     this.ui.hotbar.innerHTML = items.map((it, i) => `<button data-i="${i}" class="hb ${i === this.selected ? 'on' : ''}">${it.kind === 'seed' ? `<i class="dot" style="background:${it.color}"></i>` : `<span class="em">${it.icon}</span>`}<small>${it.label}</small>${it.count !== undefined ? `<b>${it.count}</b>` : ''}</button>`).join('');
     this.ui.bag.innerHTML = `<span style="font-size:28px">🧺</span><b>${st.inventory.length}</b>`;
+    if (q) this.ui.quest.innerHTML = `<small>⭐ QUEST</small><div>${this.questText()}</div><div class="qbar"><i style="width:${q.have / q.n * 100}%"></i></div><small>${q.have}/${q.n} · reward 🪙 ${q.reward.toLocaleString()}</small>`;
   }
   showAction(act) {
     const btn = this.ui.use;
@@ -620,7 +737,7 @@ export class GardenGame {
     this.persist();
     removeEventListener('keydown', this.keyHandler);
     this.ui.hud.classList.remove('garden');
-    for (const el of [this.ui.weather, this.ui.hotbar, this.ui.bag]) if (el) el.style.display = 'none';
+    for (const el of [this.ui.weather, this.ui.hotbar, this.ui.bag, this.ui.quest]) if (el) el.style.display = 'none';
     clearTimeout(this.toastTimer);
     window.__garden = null;
   }

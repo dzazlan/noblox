@@ -8,7 +8,7 @@ import { CHAPTERS, getChapter } from './game/levels.js';
 import { newState } from './game/rules.js';
 import { Game } from './game/game.js';
 import { GardenGame, newGardenState } from './garden/garden.js';
-import { CROPS, RARITY, GEAR, PETS, BED_PRICES, crop as cropOf, fruitValue, fruitLabel } from './garden/data.js';
+import { CROPS, RARITY, GEAR, PETS, BED_PRICES, START as GSTART, MAX_BEDS, crop as cropOf, fruitValue, fruitLabel } from './garden/data.js';
 import { load, save, remove, DEFAULT_PROFILE, DEFAULT_PROGRESS, unpackState } from './save.js';
 import { icon } from './ui/icons.js';
 
@@ -362,6 +362,7 @@ class App {
         <li><b>3</b>When a plant is grown, walk up to it and harvest. Bushes and trees keep making more fruit!</li>
         <li><b>4</b>Sell your basket at the 💰 SELL stall. Gold ×20, Rainbow ×50, Wet ×2, Frozen ×10, Shocked ×100!</li>
         <li><b>5</b>Your garden keeps growing even when the game is closed 🌙</li>
+        <li><b>6</b>Easy coins: open your 🎁 daily gift by the gate, grab ✨ shiny coins, catch 🦋 golden butterflies and finish ⭐ quests</li>
       </ul></div>
       <div class="row"><button class="btn" data-a="resume">▶ Resume</button><button class="btn alt small" data-a="quit">🏠 Save & quit</button></div>
     </div></div>`, {
@@ -392,9 +393,9 @@ class App {
       });
     } else if (which === 'gear') {
       const cards = GEAR.map(it => {
-        const price = it.id === 'bed' ? BED_PRICES[st.beds - 2] : it.price;
-        const maxed = it.id === 'bed' && st.beds >= 6;
-        return `<div class="gp-card"><div class="gp-em">${it.icon}</div><div class="gp-info"><b>${it.name}</b><small>${it.desc}</small>${it.id === 'bed' ? `<small>Beds: ${st.beds}/6</small>` : `<small>You have ${it.id === 'can' ? (st.gear.can || 0) + ' uses' : st.gear[it.id] || 0}</small>`}</div>
+        const price = it.id === 'bed' ? BED_PRICES[st.beds - GSTART.beds] : it.price;
+        const maxed = it.id === 'bed' && st.beds >= MAX_BEDS;
+        return `<div class="gp-card"><div class="gp-em">${it.icon}</div><div class="gp-info"><b>${it.name}</b><small>${it.desc}</small>${it.id === 'bed' ? `<small>Beds: ${st.beds}/${MAX_BEDS}</small>` : `<small>You have ${it.id === 'can' ? (st.gear.can || 0) + ' uses' : st.gear[it.id] || 0}</small>`}</div>
           <div class="gp-buy">${maxed ? '<span>Max!</span>' : `<span>🪙 ${price.toLocaleString()}</span><button class="btn small ${st.coins >= price ? '' : 'alt'}" data-a="buy" data-v="${it.id}">Buy</button>`}</div></div>`;
       }).join('');
       const pets = `<div class="field"><label>Pets you can hatch</label><div class="gp-pets">${PETS.map(p => `<div><b>${p.name}</b> ${Math.round(p.chance * 100)}% — ${p.desc}</div>`).join('')}</div></div>`;

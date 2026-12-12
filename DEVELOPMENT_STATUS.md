@@ -64,6 +64,10 @@ _Last updated: 12 Dec 2026_
 - [x] Offline growth from timestamps + welcome-back summary; IndexedDB autosave every 10 s and on hide
 - [x] Tested: buy/plant/grow/harvest/sell loop, 2-hour offline growth, wet/frozen/shocked mutations, value formula, gear, egg hatch, save across reload (28 checks)
 
+**Garden Grove update (12 Dec 2026)**
+- [x] Easier coins: daily gift chest with streaks, shiny coin pickups, golden/rainbow butterflies, rotating quests, better starter crop prices, +500 thank-you gift for existing gardens
+- [x] Bigger garden: 8×5 beds, start with 4, up to 8; old saves upgraded automatically (plants keep their spots)
+
 ## Next
 - [ ] Trace Ch2/Ch3 corridors if community map images become available
 
