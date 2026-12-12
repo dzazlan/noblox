@@ -1,0 +1,21 @@
+{
+  "name": "little-worlds",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Little Worlds – a safe, offline-first collection of kids' 3D browser games. First game: Cheddar Chase.",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "build:single": "vite build --mode single",
+    "preview": "vite preview",
+    "test:levels": "node scripts/check-levels.mjs"
+  },
+  "dependencies": {
+    "three": "^0.170.0"
+  },
+  "devDependencies": {
+    "vite": "^6.4.6",
+    "vite-plugin-singlefile": "^2.3.4"
+  }
+}

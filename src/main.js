@@ -1,0 +1,407 @@
+import './style.css';
+import * as THREE from 'three';
+import { makeTextures } from './engine/textures.js';
+import { Input } from './engine/input.js';
+import { Sound } from './engine/audio.js';
+import * as M from './engine/models.js';
+import { CHAPTERS, getChapter } from './game/levels.js';
+import { newState } from './game/rules.js';
+import { Game } from './game/game.js';
+import { load, save, remove, DEFAULT_PROFILE, DEFAULT_PROGRESS, unpackState } from './save.js';
+import { icon } from './ui/icons.js';
+
+const $ = s => document.querySelector(s);
+const h = (html) => { const d = document.createElement('div'); d.innerHTML = html.trim(); return d.firstElementChild; };
+const fmtTime = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+class App {
+  async init() {
+    this.canvas = $('#c');
+    this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: devicePixelRatio < 2, powerPreference: 'high-performance' });
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6));
+    this.renderer.setSize(innerWidth, innerHeight);
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.textures = makeTextures();
+    this.ui = {
+      hud: $('#hud'), counters: $('#counters'), toast: $('#toast'), prompt: $('#prompt'), vignette: $('#vignette'),
+      joy: $('#joy'), knob: $('#knob'), jump: $('#btnJump'), use: $('#btnUse'), run: $('#btnRun'), pause: $('#btnPause'),
+      caught: $('#caught'), screens: $('#screens'),
+    };
+    this.ui.jump.innerHTML = icon('jump'); this.ui.run.innerHTML = icon('run'); this.ui.pause.innerHTML = icon('pause');
+    this.ui.use.querySelector('i').innerHTML = icon('hand');
+    this.input = new Input(this.canvas, this.ui);
+    this.sound = new Sound();
+    const unlock = () => this.sound.unlock();
+    addEventListener('touchstart', unlock, { passive: true }); addEventListener('mousedown', unlock); addEventListener('keydown', unlock);
+
+    this.profile = await load('profile', null) || structuredClone(DEFAULT_PROFILE);
+    this.profile.settings = { ...DEFAULT_PROFILE.settings, ...this.profile.settings };
+    this.profile.avatar = { ...DEFAULT_PROFILE.avatar, ...this.profile.avatar };
+    this.progress = await load('progress', null) || structuredClone(DEFAULT_PROGRESS);
+    this.runs = {};
+    for (const c of CHAPTERS) this.runs[c.id] = await load('run:' + c.id, null);
+    this.applySettings();
+    this.sessionStart = performance.now();
+
+    this.buildHubScene();
+    this.showHub();
+    addEventListener('resize', () => this.resize());
+    // iOS: stop pinch-zoom & double-tap zoom
+    document.addEventListener('gesturestart', e => e.preventDefault());
+    let last = 0; document.addEventListener('touchend', e => { const n = Date.now(); if (n - last < 300 && !e.target.closest('input,button,[data-a]')) e.preventDefault(); last = n; }, { passive: false });
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) return;
+      this.saveProgress();
+      if (this.game && !this.game.finished) { this.game.persist(); if (!this.game.paused) this.togglePause(); }
+    });
+    addEventListener('pagehide', () => { this.saveProgress(); if (this.game && !this.game.finished) this.game.persist(); });
+
+    this.clock = new THREE.Clock();
+    this.renderer.setAnimationLoop(() => this.frame());
+  }
+
+  applySettings() {
+    this.sound.setVolume(this.profile.settings.volume);
+    this.input.sensitivity = this.profile.settings.sensitivity;
+  }
+  saveProfile() { save('profile', this.profile); }
+  saveProgress() { save('progress', this.progress); }
+  saveRun(id, packed) { this.runs[id] = packed; save('run:' + id, packed); }
+  addCheese() { this.progress.cheeseTotal = (this.progress.cheeseTotal || 0) + 1; }
+
+  resize() {
+    this.renderer.setSize(innerWidth, innerHeight);
+    if (this.game) this.game.resize();
+    this.hubCam.aspect = innerWidth / innerHeight; this.hubCam.updateProjectionMatrix();
+  }
+
+  frame() {
+    const dt = Math.min(0.05, this.clock.getDelta());
+    this.input.update();
+    if (this.game) {
+      this.game.update(dt);
+      this.renderer.render(this.game.scene, this.game.camera);
+      this.checkPlayLimit();
+    } else {
+      this.hubT = (this.hubT || 0) + dt;
+      this.hubAvatar.rotation.y = Math.sin(this.hubT * 0.6) * 0.6;
+      M.animateAvatar(this.hubAvatar, 0, true, dt);
+      this.hubMouse.position.x = 6 + Math.sin(this.hubT * 0.4) * 1.2;
+      this.hubMouse.rotation.y = -0.6 + Math.sin(this.hubT * 0.5) * 0.2;
+      this.hubCheese.forEach((c, i) => { c.rotation.y += dt; c.position.y = 2 + Math.sin(this.hubT * 2 + i) * 0.3; });
+      this.renderer.render(this.hubScene, this.hubCam);
+    }
+  }
+
+  checkPlayLimit() {
+    const lim = this.profile.settings.playLimit;
+    if (!lim || this.limitShown) return;
+    if ((performance.now() - this.sessionStart) / 60000 >= lim) {
+      this.limitShown = true;
+      if (!this.game.paused) this.togglePause();
+      this.screen(`<div class="screen dim fadein"><div class="panel endcard" style="margin-top:12vh"><div class="big">⏰</div><h2>Time for a break!</h2><p>You've played for ${lim} minutes. Your progress is saved.</p><button class="btn" data-a="quit">Back to Little Worlds</button></div></div>`,
+        { quit: () => this.quitGame() });
+    }
+  }
+
+  // ------------------------------------------------------------------ hub 3D backdrop
+  buildHubScene() {
+    const s = new THREE.Scene();
+    s.background = new THREE.Color('#0b1a10'); s.fog = new THREE.Fog('#0b1a10', 14, 40);
+    this.hubCam = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 100);
+    this.hubCam.position.set(0, 4.2, 13); this.hubCam.lookAt(1.2, 2.4, 0);
+    s.add(new THREE.HemisphereLight('#ffeec0', '#0a1a0a', 1.2));
+    const d = new THREE.DirectionalLight('#fff', 1.4); d.position.set(4, 10, 6); d.castShadow = true; s.add(d);
+    const floor = new THREE.Mesh(new THREE.CircleGeometry(18, 40), new THREE.MeshLambertMaterial({ map: this.textures.greenFloor })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true;
+    this.textures.greenFloor.repeat.set(1, 1); s.add(floor);
+    const wall = new THREE.Mesh(new THREE.CylinderGeometry(18, 18, 9, 40, 1, true), new THREE.MeshLambertMaterial({ map: this.textures.cheeseWall, side: THREE.BackSide }));
+    wall.position.y = 4.5; s.add(wall);
+    const ped = new THREE.Mesh(new THREE.CylinderGeometry(2, 2.3, 0.6, 32), new THREE.MeshStandardMaterial({ color: '#30d158', roughness: 0.5 })); ped.position.set(-2.5, 0.3, 0); ped.receiveShadow = true; s.add(ped);
+    this.hubAvatar = M.makeAvatar(this.profile.avatar); this.hubAvatar.position.set(-2.5, 0.6, 0); this.hubAvatar.scale.setScalar(1.5); s.add(this.hubAvatar);
+    this.hubMouse = M.makeMouse('#5f8a4a'); this.hubMouse.position.set(6, 0, -5); this.hubMouse.scale.setScalar(1.2); s.add(this.hubMouse);
+    this.hubCheese = [];
+    for (let i = 0; i < 5; i++) { const c = M.makeCheese(1); c.position.set(-6 + i * 3.4, 2, -3 - (i % 2) * 2); s.add(c); this.hubCheese.push(c); }
+    const pl = new THREE.PointLight('#ffcf6a', 40, 20, 1.3); pl.position.set(0, 6, 3); s.add(pl);
+    this.hubScene = s;
+  }
+  refreshHubAvatar() {
+    this.hubScene.remove(this.hubAvatar);
+    this.hubAvatar = M.makeAvatar(this.profile.avatar); this.hubAvatar.position.set(-2.5, 0.6, 0); this.hubAvatar.scale.setScalar(1.5);
+    this.hubScene.add(this.hubAvatar);
+  }
+
+  // ------------------------------------------------------------------ screens
+  screen(html, actions = {}) {
+    const el = h(html);
+    this.ui.screens.innerHTML = ''; this.ui.screens.appendChild(el);
+    el.addEventListener('click', e => {
+      const b = e.target.closest('[data-a]'); if (!b) return;
+      this.sound.unlock(); this.sound.beep();
+      const fn = actions[b.dataset.a]; if (fn) fn(b.dataset.v, b);
+    });
+    return el;
+  }
+  clearScreens() { this.ui.screens.innerHTML = ''; }
+
+  showHub() {
+    this.ui.hud.classList.add('hidden');
+    const done = Object.keys(this.progress.completed).length;
+    this.screen(`<div class="screen fadein"><div class="hubwrap">
+      <div></div>
+      <div>
+        <h1 class="logo">Little <em>Worlds</em></h1>
+        <p class="sub">Your own safe game world — no chat, no strangers, just play.</p>
+        <div class="row">
+          <button class="gamecard cheese" data-a="cheddar">
+            <h2>🧀 Cheddar Chase</h2>
+            <p>Collect the cheese. Find the keys. Escape the giant mouse!</p>
+            <p style="margin-top:6px;font-size:14px">${done}/3 chapters · ${this.progress.secret ? '🔓 secret found' : '🔒 secret ending'} · ${this.progress.cheeseTotal || 0} cheese collected</p>
+            <span class="btn play" style="display:inline-block">▶ Play</span>
+          </button>
+        </div>
+        <div class="row" style="margin-top:14px">
+          <button class="btn yellow" data-a="avatar">👕 My Avatar</button>
+          <button class="btn alt" data-a="parents">🔒 Grown-ups</button>
+        </div>
+        <div class="row" style="margin-top:14px">
+          <div class="gamecard soon"><h2 style="font-size:20px">More worlds coming soon…</h2><p>Each new game will appear here.</p></div>
+        </div>
+      </div></div></div>`, {
+      cheddar: () => this.showChapters(),
+      avatar: () => this.showAvatar(),
+      parents: () => this.showParentGate(),
+    });
+  }
+
+  unlocked(id) {
+    if (id === 'ch1') return true;
+    if (id === 'ch2') return !!this.progress.completed.ch1;
+    if (id === 'ch3') return !!this.progress.completed.ch2;
+    return false;
+  }
+
+  showChapters() {
+    const cards = CHAPTERS.map(c => {
+      const ok = this.unlocked(c.id), best = this.progress.completed[c.id], run = this.runs[c.id];
+      const meta = !ok ? `🔒 Finish Chapter ${c.num - 1} to unlock` : best ? `⭐ Escaped in ${fmtTime(best.time)}` : 'Not escaped yet';
+      const cont = run ? `<button class="btn small" data-a="cont" data-v="${c.id}">▶ Continue (${run.cheese.length}/${c.cheeseNeeded} 🧀)</button>` : '';
+      return `<div class="chap ${ok ? '' : 'locked'}"><div class="num">${c.name}</div><h3>${c.title}</h3><div class="meta">${meta}<br>${c.cheeseNeeded} cheese to find</div>
+        <div class="btns">${ok ? cont + `<button class="btn ${run ? 'alt' : ''} small" data-a="new" data-v="${c.id}">${run ? '↺ Start over' : '▶ Play'}</button>` : ''}</div></div>`;
+    }).join('');
+    const sec = this.progress.secret
+      ? `<div class="chap secret"><div class="num">Secret Ending</div><h3>💾 The Developer's Room</h3><div class="meta">You found it! The golden crown is yours (see My Avatar).</div><div class="btns">${this.unlocked('ch3') ? '<button class="btn small" data-a="new" data-v="ch3">Play Chapter 3 again</button>' : ''}</div></div>`
+      : `<div class="chap secret"><div class="num">Secret Ending</div><h3>???</h3><div class="meta">${this.progress.completed.ch3 ? 'Something is hidden in Chapter 3… Some walls are not what they seem.' : 'Hidden somewhere in the chapters…'}</div></div>`;
+    this.screen(`<div class="screen dim fadein">
+      <div class="back"><button class="btn alt small" data-a="back">← Back</button></div>
+      <h1 class="logo" style="font-size:44px;margin-top:10px">🧀 Cheddar <em>Chase</em></h1>
+      <p class="sub">Grab every cheese, unlock the doors and escape. Don't let the giant mouse catch you!</p>
+      <div class="chapters">${cards}${sec}</div>
+      <p class="note" style="margin-top:18px">Controls — iPad: joystick (left), jump (right), drag the right side to look, tap the yellow button to use things. Computer: WASD to move, mouse to look, Space to jump, E to use, Shift to run.</p>
+    </div>`, {
+      back: () => this.showHub(),
+      cont: id => this.startChapter(id, true),
+      new: id => this.startChapter(id, false),
+    });
+  }
+
+  showAvatar() {
+    const A = this.profile.avatar;
+    const sw = (key, colors) => `<div class="swatches">${colors.map(c => `<button class="swatch ${A[key] === c ? 'on' : ''}" style="background:${c}" data-a="set" data-v="${key}|${c}"></button>`).join('')}</div>`;
+    const seg = (key, opts) => `<div class="seg">${opts.map(([v, l]) => `<button class="${A[key] === v ? 'on' : ''}" data-a="set" data-v="${key}|${v}">${l}</button>`).join('')}</div>`;
+    this.screen(`<div class="screen fadein"><div class="hubwrap"><div></div><div class="panel">
+      <h2>👕 My Avatar</h2>
+      <div class="field"><label>Skin</label>${sw('skin', ['#f5c99b', '#e0ac69', '#c68642', '#8d5524', '#5a3a22', '#ffe0bd', '#ffdd55'])}</div>
+      <div class="field"><label>Shirt</label>${sw('shirt', ['#2b2f3a', '#e8423a', '#3a7de8', '#38c75a', '#f2c230', '#9a4be8', '#ff8fc8', '#ffffff'])}</div>
+      <div class="field"><label>Pants</label>${sw('pants', ['#1c1f26', '#2a4a8a', '#3a6a2a', '#6a4a2a', '#888888', '#d0d0d0'])}</div>
+      <div class="field"><label>Hair</label>${seg('hair', [['swoop', 'Swoop'], ['spiky', 'Spiky'], ['bun', 'Bun'], ['cap', 'Cap'], ['none', 'None']])}</div>
+      <div class="field"><label>Hair colour</label>${sw('hairColor', ['#7a4a22', '#1a1a1a', '#e8c070', '#c0502a', '#ffffff', '#3a7de8'])}</div>
+      ${this.progress.secret ? `<div class="field"><label>Secret reward</label>${seg('crown', [[true, '👑 Golden crown'], [false, 'No crown']])}</div>` : '<p class="note">🔒 A secret reward is hidden somewhere in Cheddar Chase…</p>'}
+      <button class="btn" data-a="done">Done</button>
+    </div></div></div>`, {
+      set: v => { const [k, val] = v.split('|'); A[k] = val === 'true' ? true : val === 'false' ? false : val; this.saveProfile(); this.refreshHubAvatar(); this.showAvatar(); },
+      done: () => this.showHub(),
+    });
+  }
+
+  showParentGate() {
+    const el = this.screen(`<div class="screen dim fadein"><div class="panel" style="margin-top:10vh;text-align:center">
+      <h2>🔒 Grown-ups only</h2><p>Press and hold the button for 3 seconds.</p>
+      <button class="btn hold" id="holdBtn"><span class="fill"></span><span style="position:relative">Hold to open</span></button>
+      <p class="note" style="margin-top:14px">This is a simple lock so little hands don't change settings by accident. It is not a password.</p>
+      <button class="btn alt small" data-a="back">← Back</button></div></div>`, { back: () => this.showHub() });
+    const b = el.querySelector('#holdBtn'), fill = b.querySelector('.fill');
+    let t0 = 0, raf = 0;
+    const tick = () => { const p = (performance.now() - t0) / 3000; fill.style.width = Math.min(100, p * 100) + '%'; if (p >= 1) { cancel(); this.showParents(); } else raf = requestAnimationFrame(tick); };
+    const start = e => { e.preventDefault(); t0 = performance.now(); raf = requestAnimationFrame(tick); };
+    const cancel = () => { cancelAnimationFrame(raf); fill.style.width = '0'; };
+    b.addEventListener('touchstart', start, { passive: false }); b.addEventListener('mousedown', start);
+    for (const ev of ['touchend', 'touchcancel', 'mouseup', 'mouseleave']) b.addEventListener(ev, cancel);
+  }
+
+  showParents() {
+    const S = this.profile.settings;
+    const seg = (key, opts) => `<div class="seg">${opts.map(([v, l]) => `<button class="${String(S[key]) === String(v) ? 'on' : ''}" data-a="set" data-v="${key}|${v}">${l}</button>`).join('')}</div>`;
+    this.screen(`<div class="screen dim fadein"><div class="panel">
+      <h2>⚙️ Grown-ups</h2>
+      <div class="field"><label>Mouse speed</label>${seg('difficulty', [['easy', '🐢 Easy (slow mouse)'], ['normal', '🙂 Normal'], ['hard', '😈 Hard']])}</div>
+      <div class="field"><label>Scare level when caught</label>${seg('scare', [['gentle', '😊 Gentle (just a squeak)'], ['spooky', '👻 Spooky (mouse close-up)']])}</div>
+      <div class="field"><label>Play time reminder</label>${seg('playLimit', [[0, 'Off'], [20, '20 min'], [40, '40 min'], [60, '60 min']])}</div>
+      <div class="field"><label>Volume</label><input type="range" min="0" max="1" step="0.05" value="${S.volume}" id="vol"></div>
+      <div class="field"><label>Camera sensitivity</label><input type="range" min="0.4" max="2" step="0.1" value="${S.sensitivity}" id="sens"></div>
+      <p class="note">Everything stays on this device: saves are kept in the browser (IndexedDB). There are no accounts, no chat, no ads and no online players. Clearing website data in Safari will erase saves.</p>
+      <div class="row"><button class="btn" data-a="back">Done</button><button class="btn warn small" data-a="reset">Erase all progress</button></div>
+    </div></div>`, {
+      set: v => { const [k, val] = v.split('|'); S[k] = isNaN(+val) ? val : +val; this.saveProfile(); this.limitShown = false; this.showParents(); },
+      back: () => this.showHub(),
+      reset: () => {
+        if (!confirm('Erase all Cheddar Chase progress and the secret reward?')) return;
+        this.progress = structuredClone(DEFAULT_PROGRESS); this.saveProgress();
+        for (const c of CHAPTERS) { this.runs[c.id] = null; remove('run:' + c.id); }
+        this.profile.avatar.crown = false; this.saveProfile(); this.refreshHubAvatar(); this.showParents();
+      },
+    });
+    $('#vol').addEventListener('input', e => { S.volume = +e.target.value; this.applySettings(); this.saveProfile(); });
+    $('#sens').addEventListener('input', e => { S.sensitivity = +e.target.value; this.applySettings(); this.saveProfile(); });
+  }
+
+  // ------------------------------------------------------------------ game flow
+  startChapter(id, resume) {
+    const lvl = getChapter(id);
+    const st = resume && this.runs[id] ? unpackState(this.runs[id]) : newState();
+    if (!resume) { this.runs[id] = null; remove('run:' + id); }
+    this.clearScreens();
+    if (this.game) this.game.dispose();
+    this.input.reset(); this.input.enabled = true;
+    this.game = new Game(this, lvl, st);
+    this.ui.hud.classList.remove('hidden');
+    this.sound.unlock(); this.sound.ambience(true);
+    this.game.toast(`${lvl.name}: ${lvl.title}`, 3);
+    if (!resume) setTimeout(() => this.game && this.game.toast(`Find all ${lvl.cheeseNeeded} cheese and escape!`, 3), 3100);
+  }
+
+  togglePause() {
+    const g = this.game; if (!g) return;
+    g.paused = !g.paused;
+    if (g.paused) {
+      if (document.exitPointerLock) document.exitPointerLock();
+      this.showPause();
+    } else { this.clearScreens(); this.input.reset(); }
+  }
+
+  showPause() {
+    const g = this.game, lvl = g.lvl, st = g.state;
+    const objs = lvl.objectives.map(([t, f], i) => { const d = f(st); return `<li class="${d ? 'done' : ''}"><b>${d ? '✓' : i + 1}</b>${esc(t)}</li>`; }).join('');
+    const code = lvl.code ? `<div class="field"><label>Code numbers found</label><div class="codeview">${lvl.code.split('').map((c, i) => st.cluesSeen.has(i) ? c : '_').join(' ')}</div></div>` : '';
+    this.screen(`<div class="screen dim fadein"><div class="panel">
+      <h2>⏸ Paused — ${lvl.name}: ${lvl.title}</h2>
+      <p>🧀 ${st.cheese.size}/${lvl.cheeseNeeded} · ⏱ ${fmtTime(g.time)}</p>
+      <div class="field"><label>Goals</label><ul class="obj">${objs}</ul></div>
+      ${code}
+      <div class="row">
+        <button class="btn" data-a="resume">▶ Resume</button>
+        <button class="btn yellow small" data-a="unstuck">🚩 I'm stuck (back to checkpoint)</button>
+        <button class="btn alt small" data-a="restart">↺ Restart chapter</button>
+        <button class="btn alt small" data-a="quit">🏠 Save & quit</button>
+      </div>
+    </div></div>`, {
+      resume: () => this.togglePause(),
+      unstuck: () => { g.respawn(); this.togglePause(); },
+      restart: () => { if (confirm('Start this chapter again from the beginning?')) this.startChapter(lvl.id, false); },
+      quit: () => this.quitGame(),
+    });
+  }
+
+  quitGame() {
+    if (this.game) { if (!this.game.finished) this.game.persist(); this.game.dispose(); }
+    this.game = null; this.sound.ambience(false);
+    this.saveProgress();
+    if (document.exitPointerLock) document.exitPointerLock();
+    this.showHub();
+  }
+
+  openKeypad(code, seen, done) {
+    const g = this.game; g.paused = true;
+    if (document.exitPointerLock) document.exitPointerLock();
+    let entry = '';
+    const hint = code.split('').map((c, i) => seen.has(i) ? c : '?').join(' ');
+    const el = this.screen(`<div class="screen dim fadein"><div class="keypad">
+      <div class="scr" id="kscr">${'_'.repeat(code.length)}</div>
+      <div class="hint">Numbers you found: <b>${hint}</b><br>Look for red numbers painted on the walls!</div>
+      <div class="grid">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button data-a="d" data-v="${n}">${n}</button>`).join('')}
+        <button class="clr" data-a="clr">✕</button><button data-a="d" data-v="0">0</button><button class="ok" data-a="ok">✓</button></div>
+      <div style="text-align:center;margin-top:12px"><button class="btn alt small" data-a="close">Close</button></div>
+    </div></div>`, {
+      d: v => { if (entry.length < code.length) entry += v; show(); },
+      clr: () => { entry = ''; show(); },
+      ok: () => {
+        if (entry === code) { this.sound.good(); close(); done(true); g.toast('Correct code! The door opens.'); }
+        else { this.sound.locked(); const s = el.querySelector('#kscr'); s.classList.add('bad'); s.textContent = 'WRONG'; setTimeout(() => { s.classList.remove('bad'); entry = ''; show(); }, 700); }
+      },
+      close: () => close(),
+    });
+    const show = () => { el.querySelector('#kscr').textContent = (entry + '_'.repeat(code.length)).slice(0, code.length); };
+    const onKey = e => { if (/^\d$/.test(e.key)) { entry = (entry + e.key).slice(0, code.length); show(); } if (e.key === 'Enter') el.querySelector('.ok').click(); if (e.key === 'Backspace') { entry = entry.slice(0, -1); show(); } if (e.key === 'Escape') close(); };
+    addEventListener('keydown', onKey);
+    const close = () => { removeEventListener('keydown', onKey); this.clearScreens(); g.paused = false; this.input.reset(); };
+  }
+
+  showNote(text) {
+    const g = this.game; g.paused = true;
+    this.screen(`<div class="screen dim fadein"><div class="panel" style="margin-top:14vh;max-width:460px;background:#f4ecd0;color:#3a2a10;font-family:'Comic Sans MS','Chalkboard SE',cursive">
+      <h2>📝 A note</h2><p style="font-size:20px">${esc(text)}</p><button class="btn" data-a="ok">OK</button></div></div>`, {
+      ok: () => { this.clearScreens(); g.paused = false; this.input.reset(); },
+    });
+  }
+
+  onChapterComplete(lvl, res) {
+    const prev = this.progress.completed[lvl.id];
+    const wasLocked = !this.unlocked(CHAPTERS[lvl.num]?.id);
+    if (!res.secret) {
+      if (!prev || res.time < prev.time) this.progress.completed[lvl.id] = { time: res.time, at: Date.now() };
+    } else {
+      this.progress.secret = true; this.profile.avatar.crown = true; this.saveProfile();
+    }
+    this.saveProgress();
+    this.runs[lvl.id] = null; remove('run:' + lvl.id);
+    if (document.exitPointerLock) document.exitPointerLock();
+    const next = CHAPTERS[lvl.num];
+    setTimeout(() => {
+      if (res.secret) {
+        const el = this.screen(`<div class="screen dim fadein"><div class="panel endcard">
+          <h2>💾 SECRET ENDING</h2>
+          <div class="terminal" id="term"></div>
+          <div class="big">👑</div><p><b>Reward unlocked: the Golden Cheese Crown!</b><br>It's now on your avatar.</p>
+          <button class="btn" data-a="home">Back to Little Worlds</button></div></div>`, { home: () => this.quitGame() });
+        const msg = `> booting MOUSE_CONTROL.exe ...\n> mouse status: VERY SLEEPY\n> cheese stolen: ALL OF IT\n\nHello, explorer!\nYou found the secret room that nobody\nwas supposed to find. The giant mice were\njust guarding the factory's cheese.\nSince you got this far, here is a crown.\n\nThanks for playing!\n> shutting down mice ... done 🐭💤`;
+        let i = 0; const t = el.querySelector('#term');
+        const type = () => { if (!t.isConnected) return; t.textContent = msg.slice(0, i++); if (i <= msg.length) setTimeout(type, 28); };
+        type();
+        return;
+      }
+      const stars = (res.time < 300 ? 3 : res.time < 600 ? 2 : 1);
+      this.screen(`<div class="screen dim fadein"><div class="panel endcard">
+        <div class="big">🎉</div><h2>You escaped ${lvl.name}!</h2>
+        <div class="stars">${'⭐'.repeat(stars)}${'☆'.repeat(3 - stars)}</div>
+        <p>⏱ ${fmtTime(res.time)} · 🧀 ${res.cheese}/${lvl.cheeseNeeded}${res.drank ? ' · 🥤 burp!' : ''}</p>
+        ${next && wasLocked ? `<p><b>🔓 ${next.name} unlocked: ${next.title}!</b></p>` : ''}
+        ${lvl.id === 'ch3' && !this.progress.secret ? '<p class="note">Psst… there is a secret ending hidden in this chapter. Did you search every locker?</p>' : ''}
+        <div class="row" style="justify-content:center">
+          ${next ? `<button class="btn" data-a="next">▶ ${next.name}</button>` : ''}
+          <button class="btn alt" data-a="home">🏠 Menu</button>
+        </div></div></div>`, {
+        next: () => this.startChapter(next.id, false),
+        home: () => this.quitGame(),
+      });
+    }, 900);
+  }
+}
+
+const app = new App();
+window.__app = app;
+app.init().catch(err => {
+  console.error(err);
+  document.body.insertAdjacentHTML('beforeend', `<div style="position:fixed;inset:0;display:grid;place-items:center;background:#111;color:#fff;font:18px sans-serif;padding:20px;text-align:center">Sorry — this device couldn't start the 3D game.<br><small>${esc(err.message)}</small></div>`);
+});

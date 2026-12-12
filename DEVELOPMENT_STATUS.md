@@ -1,0 +1,53 @@
+# Development status
+
+_Last updated: 12 Dec 2026_
+
+## Done ✅
+
+**Platform**
+- [x] Static Vite + Three.js app, no backend, relative asset paths
+- [x] GitHub Actions → GitHub Pages deploy with automatic `/<repo>/` base path
+- [x] `.nojekyll`, README, this file
+- [x] IndexedDB saves: profile, settings, chapter progress, mid-chapter checkpoint resume; also saves when the iPad is locked or the tab is hidden
+- [x] No secrets or passwords in code; the grown-ups area is a hold-to-open convenience lock
+
+**Little Worlds hub**
+- [x] 3D lobby backdrop, game card, "more worlds coming soon" slot
+- [x] Avatar editor (skin, shirt, pants, hair style/colour, secret crown)
+- [x] Grown-ups settings: difficulty, scare level, play-time reminder, volume, sensitivity, erase progress
+
+**Cheddar Chase engine**
+- [x] Third-person blocky avatar with walk/run/jump animation
+- [x] Orbit camera with wall collision, ceiling clamp
+- [x] iPad: fixed joystick (bottom-left), big jump (bottom-right), run toggle, contextual yellow Use button, pause (top-right), right-side camera drag, all multi-touch
+- [x] Desktop: WASD, pointer-lock mouse look, Space, E, Shift, Esc, wheel zoom
+- [x] Collision: walls, doors, platforms, props, plank bridges, vents, ceilings
+- [x] Giant mouse AI: patrol, line-of-sight, hearing (louder when you run), BFS chase, can't enter safe rooms, footsteps get louder as it comes closer, heartbeat
+- [x] Catch → squeak (gentle) or close-up (spooky) → back to the checkpoint with all items kept
+- [x] Checkpoint flags, "I'm stuck" button, goo/pit falls return you to the checkpoint
+- [x] HUD counters (cheese, keys, plank, axe, secret key, soda), toasts, goals list, code numbers found
+
+**Content**
+- [x] Chapter 1 – The Green Maze (9 cheese, 3 keys, keypad 4-digit code, plank pit, goo course, button, exit)
+- [x] Chapter 2 – The Swiss Maze (7 cheese, 3 lock rooms, plank pit, portal vault with 6-digit code, boss-chase arena)
+- [x] Chapter 3 – The Factory Depths (opening obstacle course, lockers, axe + plank walls, 2 key doors, 10 cheese, space finale in low gravity)
+- [x] Secret ending (secret key → loose wall → colour lamp room → hole → secret door → teleporter → computer → crown reward)
+- [x] Chapters unlock in order; the secret can only be reached by playing
+
+## Testing ✅
+- [x] `npm run test:levels`: every chapter is completable, every pickup is reachable, no mouse can reach a spawn room (also runs in CI before deploy)
+- [x] Headless browser playthrough (iPad viewport): walking, wall blocking, platform jump, goo & pit respawn, every key/door/keypad/plank/button/locker/axe/portal, all three exits, the secret ending, the space low-gravity jump, mouse catch & respawn, safe room, saves persisting after reload
+- [x] Multi-touch: joystick + camera drag at the same time, jump, pause, menu taps
+- [ ] Real-device check on the family iPad (frame rate, Safari quirks), after the first deploy
+- [ ] Confirm the live GitHub Pages URL loads (needs Pages source = GitHub Actions)
+
+## Notes on accuracy to the original
+- Followed the published walkthrough structure: 3 chapters + a secret ending. Ch1: cheese, coloured keys, keypad code, plank, obstacle course, button. Ch2: holey maze, lock rooms, portal to a keypad room, portal that starts a boss chase. Ch3: opening obstacle course, drop to hallways, axe for plank walls, lockers, finale with a cheese in orbit. Secret: secret key, colour-changing lamp room, hole, locked door, teleporter, computer.
+- Exact map layouts, codes and counts are **original** (not copied). Uncertain details were not invented as "original" mechanics.
+- The drink collectible is an original "Fizzy Fromage Soda" (it does nothing except make you burp).
+
+## Ideas / next
+- [ ] Sound/music polish, mouse growl variations
+- [ ] Mini-map (optional, grown-ups toggle)
+- [ ] More Little Worlds games in the hub
+- [ ] Optional colour-blind friendly key shapes

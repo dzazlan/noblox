@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#0b1a10" />
+  <title>Little Worlds</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧀</text></svg>" />
+</head>
+<body>
+  <div id="stage">
+    <canvas id="c"></canvas>
+
+    <!-- In-game HUD -->
+    <div id="hud" class="hidden">
+      <div id="counters"></div>
+      <div id="toast"></div>
+      <div id="prompt"></div>
+      <div id="vignette"></div>
+      <div id="joy"><div id="knob"></div></div>
+      <button id="btnJump" class="tbtn round big" aria-label="Jump"></button>
+      <button id="btnUse" class="tbtn pill" aria-label="Interact"><i></i><span>Use</span></button>
+      <button id="btnRun" class="tbtn round small" aria-label="Sprint"></button>
+      <button id="btnPause" class="tbtn round tiny" aria-label="Pause"></button>
+      <div id="caught"><div class="eyes"><i></i><i></i></div><p>SQUEAK!</p></div>
+    </div>
+
+    <!-- Menus are built by src/ui/menus.js -->
+    <div id="screens"></div>
+  </div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
