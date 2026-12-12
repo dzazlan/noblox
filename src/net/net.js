@@ -37,6 +37,7 @@ export class Net {
     this.role = 'host'; this.me = me;
     this.code = String(1000 + Math.floor(Math.random() * 9000));
     this.setStatus('starting');
+    this.watchVisibility();
     if (this.local) {
       this.myId = 'h' + this.code;
       this.lobby = new BroadcastChannel('lw-lobby-' + this.code);
@@ -44,14 +45,44 @@ export class Net {
       this.startHosting();
       return;
     }
-    this.peer = new Peer(PREFIX + this.code, { debug: 0 });
-    this.peer.on('open', id => { this.myId = id; this.startHosting(); });
-    this.peer.on('connection', conn => conn.on('open', () => this.acceptConn(conn, conn.peer)));
-    this.peer.on('error', err => {
-      if (err.type === 'unavailable-id') return this.host(me);      // code already used: pick another
-      this.setStatus('error', friendly(err));
+    this.makeHostPeer(false);
+  }
+  makeHostPeer(reclaim) {
+    const peer = new Peer(PREFIX + this.code, { debug: 0 });
+    this.peer = peer;
+    peer.on('open', id => {
+      this.reclaimTries = 0;
+      if (this.status === 'hosting') return;           // came back after a pause: room carries on
+      this.myId = id; this.startHosting();
     });
-    this.peer.on('disconnected', () => { try { this.peer.reconnect(); } catch { /* ignore */ } });
+    peer.on('connection', conn => conn.on('open', () => this.acceptConn(conn, conn.peer)));
+    peer.on('error', err => {
+      if (this.peer !== peer || this.role !== 'host') return;
+      if (err.type === 'unavailable-id') {
+        if (!reclaim && this.status !== 'hosting') { try { peer.destroy(); } catch { /* ignore */ } return this.host(this.me); } // code taken: pick another
+        // our own old connection is still registered on the server: try again shortly
+        if ((this.reclaimTries = (this.reclaimTries || 0) + 1) < 15) { try { peer.destroy(); } catch { /* ignore */ } setTimeout(() => { if (this.role === 'host' && this.peer === peer) this.makeHostPeer(true); }, 3000); }
+        return;
+      }
+      if (['network', 'server-error', 'socket-error', 'socket-closed', 'disconnected'].includes(err.type)) return; // revive() handles these
+      if (this.status !== 'hosting') this.setStatus('error', friendly(err));
+    });
+    peer.on('disconnected', () => { if (!document.hidden) this.revive(); });
+  }
+  /** Called when the app comes back on screen (iPhone/iPad pause web pages in the background). */
+  revive() {
+    if (this.local) return;
+    if (this.role === 'host' && this.peer) {
+      if (this.peer.destroyed) this.makeHostPeer(true);
+      else if (this.peer.disconnected) { try { this.peer.reconnect(); } catch { this.makeHostPeer(true); } }
+    }
+    if (this.role === 'guest' && this.peer && this.peer.disconnected && !this.peer.destroyed) { try { this.peer.reconnect(); } catch { /* ignore */ } }
+  }
+  watchVisibility() {
+    if (this.visWatch || typeof document === 'undefined') return;
+    this.visWatch = () => { if (!document.hidden) setTimeout(() => this.revive(), 300); };
+    document.addEventListener('visibilitychange', this.visWatch);
+    addEventListener('pageshow', this.visWatch);
   }
   startHosting() {
     this.roster = [{ id: this.myId, slot: 0, ...this.me }];
@@ -64,14 +95,20 @@ export class Net {
       const t = Date.now();
       if (this.role === 'host') {
         this.broadcast({ t: 'ping' });
-        for (const id of this.conns.keys()) if (t - (this.seen.get(id) || t) > 15000) this.dropGuest(id);
+        for (const id of this.conns.keys()) if (t - (this.seen.get(id) || t) > 40000) this.dropGuest(id);
       } else if (this.role === 'guest' && this.status === 'connected') {
         try { this.hostConn.send({ t: 'ping' }); } catch { /* ignore */ }
-        if (t - (this.seen.get('host') || t) > 15000) this.hostGone('Lost connection to the room.');
+        if (t - (this.seen.get('host') || t) > 40000) this.hostGone('Lost connection to the room.', true);
       }
     }, 4000);
   }
-  hostGone(why) { if (this.role !== 'guest') return; this.cleanup(); this.setStatus('offline', why); this.emit('closed'); }
+  hostGone(why, retry) {
+    if (this.role !== 'guest') return;
+    const code = this.code, me = this.me, wasIn = this.status === 'connected';
+    this.cleanup();
+    if (retry && wasIn) { this.emit('closed'); this.join(code, me, true); return; }   // try to get back in
+    this.setStatus('offline', why); this.emit('closed');
+  }
   acceptConn(conn, id) {
     if (this.conns.size >= MAX_GUESTS) { conn.send({ t: 'full' }); setTimeout(() => conn.close(), 200); return; }
     this.conns.set(id, conn);
@@ -90,14 +127,15 @@ export class Net {
   freeSlot() { for (let s = 1; s <= MAX_GUESTS; s++) if (!this.roster.some(r => r.slot === s)) return s; return -1; }
 
   // ---------------------------------------------------------------- guest
-  join(code, me) {
+  join(code, me, rejoin) {
     this.leave(true);
     this.role = 'guest'; this.me = me; this.code = String(code).trim();
-    this.setStatus('joining');
+    this.watchVisibility();
+    this.setStatus('joining', rejoin ? 'Reconnecting to the room…' : undefined);
     const done = conn => {
       this.hostConn = conn;
       conn.on('data', d => this.onData(d, 'host'));
-      conn.on('close', () => this.hostGone('The host left the room.'));
+      conn.on('close', () => { if (this.hostConn === conn && this.status === 'connected') this.hostGone('The host left the room.', true); });
       conn.on('open', () => conn.send({ t: 'hello', ...me }));
     };
     if (this.local) {
@@ -107,10 +145,34 @@ export class Net {
       this.joinTimer = setTimeout(() => { if (this.status === 'joining') { this.setStatus('error', 'No room with that code. Check the number and try again.'); this.cleanup(); } }, 4000);
       return;
     }
-    this.peer = new Peer({ debug: 0 });
-    this.peer.on('open', id => { this.myId = id; done(this.peer.connect(PREFIX + this.code, { reliable: true })); });
-    this.peer.on('error', err => { this.setStatus('error', friendly(err)); if (this.role === 'guest' && this.status !== 'connected') this.cleanup(); });
-    this.joinTimer = setTimeout(() => { if (this.status === 'joining') { this.setStatus('error', 'Could not reach that room. Is the host\'s game open?'); this.cleanup(); } }, 15000);
+    const started = Date.now(), LIMIT = 60000;
+    let sawRoom = false;
+    const peer = new Peer({ debug: 0 });
+    this.peer = peer;
+    const attempt = () => {
+      if (this.peer !== peer || this.status !== 'joining') return;
+      if (Date.now() - started > LIMIT) {
+        this.setStatus('error', sawRoom
+          ? 'Found the room but could not connect. Try again with both devices on the same Wi-Fi.'
+          : `Could not find room ${this.code}. Check the number, and keep Garden Grove open on the host's screen (not in the background).`);
+        this.cleanup(); return;
+      }
+      if (peer.disconnected && !peer.destroyed) { try { peer.reconnect(); } catch { /* ignore */ } }
+      if (this.hostConn) { try { this.hostConn.close(); } catch { /* ignore */ } this.hostConn = null; }
+      if (peer.open) done(peer.connect(PREFIX + this.code, { reliable: true }));
+      const secs = Math.round((Date.now() - started) / 1000);
+      if (secs > 4) this.setStatus('joining', `Looking for room ${this.code}… (${secs}s) Keep Garden Grove open on the host's screen.`);
+      this.joinTimer = setTimeout(attempt, 6000);
+    };
+    peer.on('open', id => { this.myId = id; clearTimeout(this.joinTimer); attempt(); });
+    peer.on('error', err => {
+      if (this.peer !== peer) return;
+      if (err.type === 'peer-unavailable') { clearTimeout(this.joinTimer); this.joinTimer = setTimeout(attempt, 2500); return; } // room not there (yet): keep looking
+      if (['network', 'server-error', 'socket-error', 'socket-closed', 'disconnected', 'webrtc'].includes(err.type)) { if (err.type === 'webrtc') sawRoom = true; return; }
+      this.setStatus('error', friendly(err)); if (this.status !== 'connected') this.cleanup();
+    });
+    peer.on('connection', () => {});
+    this.joinTimer = setTimeout(attempt, 8000);   // in case the server never answers
   }
 
   // ---------------------------------------------------------------- messages
@@ -118,7 +180,7 @@ export class Net {
     if (!d || typeof d !== 'object') return;
     this.seen?.set(from, Date.now());
     if (d.t === 'ping') return;
-    if (d.t === 'bye') { if (this.role === 'host') this.dropGuest(from); else this.hostGone('The host left the room.'); return; }
+    if (d.t === 'bye') { if (this.role === 'host') this.dropGuest(from); else this.hostGone('The host left the room.', false); return; }
     if (this.role === 'host') {
       if (d.t === 'hello') {
         const slot = this.freeSlot();

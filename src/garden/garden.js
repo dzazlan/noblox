@@ -89,7 +89,7 @@ export class GardenGame {
         this.toast(`💧 ${nb ? nb.info.name : 'Your neighbour'} watered your ${c.name}!`, 3); this.persist();
       }
     } else if (ev === 'status') {
-      if (d.status === 'error' || d.detail) this.toast(d.detail || 'Connection problem', 3.5);
+      if (d.status === 'error' || (d.status === 'offline' && d.detail)) this.toast(d.detail || 'Connection problem', 3.5);
       this.renderNetHud();
       if (this.paused && this.app.gardenPauseOpen) this.app.showGardenPause();
     } else if (ev === 'closed') this.renderNetHud();

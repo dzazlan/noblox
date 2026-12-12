@@ -39,7 +39,7 @@ class App {
     this.input = new Input(this.canvas, this.ui);
     this.sound = new Sound();
     this.net = new Net();
-    this.net.on((ev, d) => { if (ev === 'status' && d.detail) this.lastNetError = d.detail; });
+    this.net.on((ev, d) => { if (ev === 'status') { this.netDetail = d.detail || ''; if (d.detail && d.status === 'error') this.lastNetError = d.detail; } });
     const unlock = () => this.sound.unlock();
     addEventListener('touchstart', unlock, { passive: true }); addEventListener('mousedown', unlock); addEventListener('keydown', unlock);
 
@@ -65,7 +65,7 @@ class App {
       this.saveProgress();
       if (this.game && !this.game.finished) { this.game.persist(); if (!this.game.paused) this.togglePause(); }
     });
-    addEventListener('pagehide', () => { this.saveProgress(); if (this.game && !this.game.finished) this.game.persist(); this.net.leave(true); });
+    addEventListener('pagehide', e => { this.saveProgress(); if (this.game && !this.game.finished) this.game.persist(); if (!e.persisted) this.net.leave(true); });
 
     this.clock = new THREE.Clock();
     this.renderer.setAnimationLoop(() => this.frame());
@@ -359,7 +359,7 @@ class App {
     const players = net.roster.map(r => `<li><b>${r.slot + 1}</b>${esc(r.name)}${r.id === net.myId ? ' (you)' : ''}${r.slot === 0 ? ' 🏠 host' : ''}</li>`).join('');
     const mp = `<div class="field"><label>👨‍👩‍👧 Play together (family only)</label>
       ${net.online ? `<div class="mp-code">Room code: <b>${net.code}</b></div><p class="note">${net.role === 'host' ? 'Tell your family this number. They open Garden Grove → ⏸ → Join and type it in.' : 'You are in the room. Your gardens are side by side!'}</p><ul class="obj">${players}</ul><button class="btn warn small" data-a="leave">Leave room</button>`
-      : net.status === 'starting' || net.status === 'joining' ? `<p>Connecting… ⏳</p><button class="btn alt small" data-a="leave">Cancel</button>`
+      : net.status === 'starting' || net.status === 'joining' ? `<p>Connecting… ⏳</p>${net.status === 'joining' && this.netDetail ? `<p class="note">${esc(this.netDetail)}</p>` : ''}<button class="btn alt small" data-a="leave">Cancel</button>`
       : `${net.status === 'error' ? `<p class="mp-err">⚠️ ${esc(this.lastNetError || 'Could not connect.')}</p>` : ''}
         <div class="row"><input id="mpname" class="mp-in" maxlength="14" placeholder="Your name" value="${nm}"></div>
         <div class="row" style="margin-top:8px"><button class="btn" data-a="host">🏠 Host a room</button>
