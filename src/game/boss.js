@@ -15,7 +15,7 @@ export class Boss {
     this.max = new THREE.Vector3((arena.x1 + 1) * TILE - 2, 0, (arena.z1 + 1) * TILE - 2);
     this.center = this.min.clone().add(this.max).multiplyScalar(0.5);
     this.group = new THREE.Group(); game.scene.add(this.group);
-    this.rat = makeMouse('#5f8a4a'); this.rat.scale.setScalar(1.7); this.group.add(this.rat);
+    this.rat = makeMouse('#9a7350'); this.rat.scale.setScalar(1.7); this.group.add(this.rat);
     this.active = false; this.defeated = false;
     this.maxHp = 8; this.hearts = 5;
     this.projectiles = []; this.wedges = []; this.pickups = [];

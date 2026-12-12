@@ -122,7 +122,7 @@ class App {
     wall.position.y = 4.5; s.add(wall);
     const ped = new THREE.Mesh(new THREE.CylinderGeometry(2, 2.3, 0.6, 32), new THREE.MeshStandardMaterial({ color: '#30d158', roughness: 0.5 })); ped.position.set(-2.5, 0.3, 0); ped.receiveShadow = true; s.add(ped);
     this.hubAvatar = M.makeAvatar(this.profile.avatar); this.hubAvatar.position.set(-2.5, 0.6, 0); this.hubAvatar.scale.setScalar(1.5); s.add(this.hubAvatar);
-    this.hubMouse = M.makeMouse('#5f8a4a'); this.hubMouse.position.set(6, 0, -5); this.hubMouse.scale.setScalar(1.2); s.add(this.hubMouse);
+    this.hubMouse = M.makeMouse('#9a7350'); this.hubMouse.position.set(6, 0, -5); this.hubMouse.scale.setScalar(1.2); s.add(this.hubMouse);
     this.hubCheese = [];
     for (let i = 0; i < 5; i++) { const c = M.makeCheese(1); c.position.set(-6 + i * 3.4, 2, -3 - (i % 2) * 2); s.add(c); this.hubCheese.push(c); }
     const pl = new THREE.PointLight('#ffcf6a', 40, 20, 1.3); pl.position.set(0, 6, 3); s.add(pl);

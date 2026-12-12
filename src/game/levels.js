@@ -56,7 +56,7 @@ function chapter1() {
     spawn: [12, 37], code: '3842', cheeseNeeded: 9,
     exitNeeds: [],
     mice: [
-      { x: 16, z: 23, color: '#5f8a4a', speed: 1 },
+      { x: 16, z: 23, color: '#9a7350', speed: 1 },
       { x: 81, z: 25, color: '#8a8f96', speed: 0.92, grey: true },        // Grey Maze Rat (neon red eyes)
     ],
     objects: [

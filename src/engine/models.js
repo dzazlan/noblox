@@ -64,7 +64,7 @@ export function animateAvatar(g, speed01, grounded, dt) {
 
 // ------------------------------------------------------------------ giant mouse
 // Deliberately simple: plain low-poly shapes, no extra face details.
-export function makeMouse(color = '#5f8a4a') {
+export function makeMouse(color = '#9a7350') {
   const g = new THREE.Group();
   const flat = (c, extra = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.85, flatShading: true, ...extra });
   const base = new THREE.Color(color).lerp(new THREE.Color('#ffffff'), 0.2);
@@ -76,7 +76,7 @@ export function makeMouse(color = '#5f8a4a') {
   // head
   const headG = new THREE.Group(); headG.position.set(0, 3.5, 1.1); g.add(headG);
   const head = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 1), fur); head.scale.set(0.95, 0.85, 1.25); head.castShadow = true; headG.add(head);
-  const nose = new THREE.Mesh(new THREE.IcosahedronGeometry(0.22, 1), flat('#e23b3b', { emissive: '#3a0808' })); nose.position.set(0, -0.15, 1.28); headG.add(nose);
+  const nose = new THREE.Mesh(new THREE.IcosahedronGeometry(0.22, 1), flat('#f28b9b', { emissive: '#3a1418' })); nose.position.set(0, -0.15, 1.28); headG.add(nose);
   for (const s of [-1, 1]) {
     const ear = new THREE.Mesh(new THREE.IcosahedronGeometry(0.5, 1), pink); ear.scale.set(1, 1.1, 0.3); ear.position.set(s * 0.6, 0.85, -0.25); ear.rotation.z = -s * 0.3; headG.add(ear);
     const eye = new THREE.Mesh(new THREE.IcosahedronGeometry(0.13, 1), flat('#111111', { roughness: 0.3 })); eye.position.set(s * 0.4, 0.25, 0.92); headG.add(eye);

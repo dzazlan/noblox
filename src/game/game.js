@@ -147,7 +147,7 @@ export class Game {
           e.pos.set(c.x + dx * (TILE / 2 - 0.8), 0, c.z + dz * (TILE / 2 - 0.8));
           break;
         }
-        case 'statrat': { e.mesh = M.makeMouse('#5f8a4a'); e.fixed = true; e.mesh.position.set(c.x, 0, c.z); e.mesh.rotation.y = -Math.PI / 2; break; }
+        case 'statrat': { e.mesh = M.makeMouse('#9a7350'); e.fixed = true; e.mesh.position.set(c.x, 0, c.z); e.mesh.rotation.y = -Math.PI / 2; break; }
         case 'gbutton': {
           e.mesh = M.makeWallButton(); e.fixed = true; e.interact = true;
           const [dx, dz] = this.wallDir(o.x, o.z);
