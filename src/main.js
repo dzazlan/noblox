@@ -9,6 +9,8 @@ import { newState } from './game/rules.js';
 import { Game } from './game/game.js';
 import { GardenGame, newGardenState } from './garden/garden.js';
 import { Net, cleanName } from './net/net.js';
+import { ClinicGame } from './clinic/clinic.js';
+import { newClinicState, UPGRADES as CUP, UNIFORMS, shiftConfig, ROOMS as CROOMS } from './clinic/data.js';
 import { CROPS, RARITY, GEAR, PETS, BED_PRICES, START as GSTART, MAX_BEDS, crop as cropOf, fruitValue, fruitLabel } from './garden/data.js';
 import { load, save, remove, DEFAULT_PROFILE, DEFAULT_PROGRESS, unpackState } from './save.js';
 import { icon } from './ui/icons.js';
@@ -49,6 +51,7 @@ class App {
     this.profile.avatar = { ...DEFAULT_PROFILE.avatar, ...this.profile.avatar };
     this.progress = await load('progress', null) || structuredClone(DEFAULT_PROGRESS);
     this.gardenState = await load('garden', null);
+    this.clinicState = await load('clinic', null);
     this.runs = {};
     for (const c of CHAPTERS) this.runs[c.id] = await load('run:' + c.id, null);
     this.applySettings();
@@ -78,6 +81,7 @@ class App {
   saveProfile() { save('profile', this.profile); }
   saveProgress() { save('progress', this.progress); }
   saveGarden(st) { this.gardenState = st; save('garden', JSON.parse(JSON.stringify(st))); }
+  saveClinic(st) { this.clinicState = st; save('clinic', JSON.parse(JSON.stringify(st))); }
   saveRun(id, packed) { this.runs[id] = packed; save('run:' + id, packed); }
   addCheese() { this.progress.cheeseTotal = (this.progress.cheeseTotal || 0) + 1; }
 
@@ -186,6 +190,14 @@ class App {
           </button>
         </div>
         <div class="row" style="margin-top:14px">
+          <button class="gamecard clinic" data-a="clinic">
+            <h2>🐾 Pawprint Clinic</h2>
+            <p>Work the evening shift at a cosy animal clinic. Help sick animals feel better — and spot the sneaky pretenders in costumes!</p>
+            <p style="margin-top:6px;font-size:14px">${this.clinicState ? `Shift ${this.clinicState.shift} · 🪙 ${this.clinicState.coins.toLocaleString()} · ${this.clinicState.helped || 0} animals helped` : 'New!'}</p>
+            <span class="btn play" style="display:inline-block">▶ Play</span>
+          </button>
+        </div>
+        <div class="row" style="margin-top:14px">
           <button class="btn yellow" data-a="avatar">👕 My Avatar</button>
           <button class="btn alt" data-a="parents">🔒 Grown-ups</button>
         </div>
@@ -195,6 +207,7 @@ class App {
       </div></div></div>`, {
       cheddar: () => this.showChapters(),
       garden: () => this.startGarden(),
+      clinic: () => this.showClinicStart(),
       avatar: () => this.showAvatar(),
       parents: () => this.showParentGate(),
     });
@@ -284,6 +297,7 @@ class App {
         this.progress = structuredClone(DEFAULT_PROGRESS); this.saveProgress();
         for (const c of CHAPTERS) { this.runs[c.id] = null; remove('run:' + c.id); }
         this.gardenState = null; remove('garden');
+        this.clinicState = null; remove('clinic');
         this.profile.avatar.crown = false; this.saveProfile(); this.refreshHubAvatar(); this.showParents();
       }),
     });
@@ -311,7 +325,7 @@ class App {
     g.paused = !g.paused;
     if (g.paused) {
       if (document.exitPointerLock) document.exitPointerLock();
-      if (g.kind === 'garden') this.showGardenPause(); else this.showPause();
+      if (g.kind === 'garden') this.showGardenPause(); else if (g.kind === 'clinic') this.showClinicPause(); else this.showPause();
     } else { this.gardenPauseOpen = false; this.clearScreens(); this.input.reset(); }
   }
 
@@ -338,6 +352,99 @@ class App {
       unstuck: () => { g.respawn(); this.togglePause(); },
       restart: (v, b) => this.twoTap(b, 'Tap again to restart', () => this.startChapter(lvl.id, false)),
       quit: () => this.quitGame(),
+    });
+  }
+
+  // ------------------------------------------------------------------ Pawprint Clinic
+  clinic() { if (!this.clinicState) this.clinicState = newClinicState(); return this.clinicState; }
+  showClinicStart() {
+    if (this.game) { this.game.dispose(); this.game = null; }
+    const st = this.clinic(), n = st.shift, cfg = shiftConfig(n);
+    const news = {
+      1: ['Check in sick animals at the front desk', 'Spot pretenders: zippers 🤐, sneakers 👟 or ears that don\'t match', 'Scan 🔬, then bring the right item from the shelves'],
+      2: ['NEW: 📷 Photo camera — some pretenders only show up in photos!', 'NEW: 🦴 X-ray room memory game', 'Watch out for spilled water 💧'],
+      3: ['NEW: 📺 Security camera — another way to spot pretenders', 'NEW: 💓 Heart room — tap the hearts, skip the clouds'],
+      4: ['NEW: 🛠️ Fix-it room', 'NEW: 🚑 Ambulance patients — help them fast for double coins!'],
+    }[n] || [`${cfg.patients} patients tonight`, 'Every shift brings a few more patients'];
+    const stars = Object.values(st.stars).reduce((a, b) => a + b, 0);
+    this.screen(`<div class="screen dim fadein"><div class="panel endcard clinicstart">
+      <div class="big">🐾</div><h2>Pawprint Clinic — Shift ${n}</h2>
+      <p>${cfg.patients} patients are on their way. 🪙 ${st.coins.toLocaleString()} · ⭐ ${stars}</p>
+      <ul class="obj">${news.map((t, i) => `<li><b>${i + 1}</b>${t}</li>`).join('')}</ul>
+      <p class="note">Getting sleepy 🥱? Drink cocoa ☕ in the Cocoa Corner.</p>
+      <div class="row"><button class="btn" data-a="go">▶ Start shift</button><button class="btn yellow" data-a="shop">🛍️ Clinic shop</button>${n > 1 ? '<button class="btn alt small" data-a="how">❓ How to play</button>' : ''}<button class="btn alt small" data-a="home">🏠 Home</button></div>
+    </div></div>`, { go: () => this.startClinic(), shop: () => this.showClinicShop(), how: () => this.showClinicHelp(), home: () => this.showHub() });
+  }
+  showClinicHelp() {
+    this.screen(`<div class="screen dim fadein"><div class="panel">
+      <h2>❓ How to play Pawprint Clinic</h2>
+      <ul class="obj">
+        <li><b>1</b>Stand behind the front desk. When an animal is at the window, look closely, take a 📷 photo or check the 📺 camera.</li>
+        <li><b>2</b>Real animal? Tap ✅ Check in. Sneaky pretender (a raccoon, fox or goose in a costume)? Tap 🚪 Not today!</li>
+        <li><b>3</b>Go to the patient's room and tap 🔬 Scan. Stay next to the bed until it finishes.</li>
+        <li><b>4</b>The bubble shows what's wrong. Get the right item from the Supplies shelves — the chart shows what helps.</li>
+        <li><b>5</b>Special rooms have games: copy the lights in the X-ray, tap hearts in the Heart Room, use tools in order in the Fix-it Room.</li>
+        <li><b>6</b>If a pretender sneaks in, chase it and tap 🙌 to shoo it home. Mop puddles 🧽 and look for a lost kitten 🐱 for bonus coins!</li>
+      </ul>
+      <button class="btn" data-a="back">◀ Back</button></div></div>`, { back: () => this.showClinicStart() });
+  }
+  startClinic() {
+    this.clearScreens();
+    if (this.game) this.game.dispose();
+    this.input.reset(); this.input.enabled = true;
+    this.game = new ClinicGame(this, this.clinic());
+    this.ui.hud.classList.remove('hidden');
+    this.sound.unlock(); this.sound.ambience(false);
+  }
+  showClinicPause() {
+    const g = this.game, t = g.tally;
+    this.screen(`<div class="screen dim fadein"><div class="panel">
+      <h2>⏸ Pawprint Clinic — Shift ${g.shift}</h2>
+      <p>✅ ${t.helped} helped · 🕵️ ${t.spotted} pretenders spotted · 🐾 ${g.patientsLeft()} patients left</p>
+      <div class="field"><label>Quick help</label><ul class="obj">
+        <li><b>1</b>Front desk: look closely, then ✅ Check in or 🚪 Not today!</li>
+        <li><b>2</b>In the room: 🔬 Scan, then bring the item from the Supplies shelves (see the chart).</li>
+        <li><b>3</b>Sleepy? ☕ Cocoa Corner, left of the desk.</li>
+      </ul></div>
+      <p class="note">Leaving now starts this shift over next time. Your coins and upgrades are saved.</p>
+      <div class="row"><button class="btn" data-a="resume">▶ Resume</button><button class="btn alt small" data-a="quit">🏠 Quit shift</button></div>
+    </div></div>`, { resume: () => this.togglePause(), quit: (v, b) => this.twoTap(b, 'Tap again to quit', () => this.quitGame()) });
+  }
+  showClinicEnd(g, t) {
+    if (document.exitPointerLock) document.exitPointerLock();
+    const st = this.clinicState;
+    this.screen(`<div class="screen dim fadein"><div class="panel endcard">
+      <div class="big">${t.why === 'sleepy' ? '😴' : '🎉'}</div>
+      <h2>${t.why === 'sleepy' ? 'You got too sleepy!' : `Shift ${g.shift} complete!`}</h2>
+      <div class="stars">${[1, 2, 3].map(i => `<span class="${i <= t.stars ? 'on' : ''}">⭐</span>`).join('')}</div>
+      <ul class="obj tally">
+        <li><b>✅</b>${t.helped} animals feel better</li>
+        <li><b>🕵️</b>${t.spotted} pretenders spotted at the desk</li>
+        ${t.caught ? `<li><b>🙌</b>${t.caught} sneaky pretenders shooed out</li>` : ''}
+        ${t.oops ? `<li><b>💛</b>${t.oops} little mix-ups</li>` : ''}
+        ${t.missed ? `<li><b>😴</b>${t.missed} got tired of waiting</li>` : ''}
+        <li><b>🪙</b>+${t.coins} coins (shift bonus ${t.shiftBonus})</li>
+      </ul>
+      ${t.why === 'sleepy' ? '<p class="note">Tip: drink cocoa ☕ when the sleepy meter gets low. Try this shift again!</p>' : ''}
+      <div class="row"><button class="btn" data-a="next">${t.why === 'sleepy' ? '↺ Try again' : `▶ Shift ${st.shift}`}</button><button class="btn yellow" data-a="shop">🛍️ Shop</button><button class="btn alt small" data-a="home">🏠 Home</button></div>
+    </div></div>`, { next: () => this.startClinic(), shop: () => this.showClinicShop(), home: () => this.quitGame() });
+  }
+  showClinicShop() {
+    if (this.game) { this.game.dispose(); this.game = null; }
+    const st = this.clinic();
+    const ups = CUP.map(u => { const lvl = st.upgrades[u.id] || 0, price = u.price[lvl];
+      return `<div class="shopitem"><span class="em">${u.icon}</span><div><b>${u.name}</b> ${'●'.repeat(lvl)}${'○'.repeat(u.price.length - lvl)}<small>${u.desc}</small></div>${price === undefined ? '<span class="tag">MAX</span>' : `<button class="btn small ${st.coins >= price ? '' : 'locked'}" data-a="up" data-v="${u.id}">🪙 ${price}</button>`}</div>`; }).join('');
+    const unis = UNIFORMS.map(u => { const own = st.owned.includes(u.id), on = st.uniform === u.id;
+      return `<div class="shopitem"><span class="swatch" style="background:linear-gradient(${u.shirt} 60%, ${u.pants} 60%)"></span><div><b>${u.name}</b></div>${on ? '<span class="tag">WEARING</span>' : own ? `<button class="btn small alt" data-a="wear" data-v="${u.id}">Wear</button>` : `<button class="btn small ${st.coins >= u.price ? '' : 'locked'}" data-a="buyu" data-v="${u.id}">🪙 ${u.price}</button>`}</div>`; }).join('');
+    this.screen(`<div class="screen dim fadein"><div class="panel">
+      <h2>🛍️ Clinic shop</h2><p>🪙 ${st.coins.toLocaleString()} coins</p>
+      <div class="field"><label>Upgrades</label>${ups}</div>
+      <div class="field"><label>Uniforms</label>${unis}</div>
+      <button class="btn" data-a="back">◀ Back</button></div></div>`, {
+      up: id => { const u = CUP.find(x => x.id === id), lvl = st.upgrades[id] || 0, price = u.price[lvl]; if (price === undefined || st.coins < price) { this.sound.locked(); return; } st.coins -= price; st.upgrades[id] = lvl + 1; this.saveClinic(st); this.sound.good(); this.showClinicShop(); },
+      buyu: id => { const u = UNIFORMS.find(x => x.id === id); if (st.coins < u.price) { this.sound.locked(); return; } st.coins -= u.price; st.owned.push(id); st.uniform = id; this.saveClinic(st); this.sound.good(); this.showClinicShop(); },
+      wear: id => { st.uniform = id; this.saveClinic(st); this.showClinicShop(); },
+      back: () => this.showClinicStart(),
     });
   }
 

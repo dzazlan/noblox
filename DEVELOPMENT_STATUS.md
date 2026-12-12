@@ -85,3 +85,12 @@ _Last updated: 12 Dec 2026_
 - Pause menu has the Play together panel (name, host, join, player list, leave). Emote bar and room badge appear while connected.
 - Test: `tests/mptest.mjs` — 9 checks (host/join, side-by-side placement, seeing plants and walking, watering, emotes, no harvesting a neighbour's crops, leaving, wrong code).
 - Not available in the claude.ai artifact copy (sandbox blocks network); works on GitHub Pages.
+
+## Pawprint Clinic (2026-12-12)
+- Files: `src/clinic/data.js` (species, pretenders, symptoms/items, rooms, tells, upgrades, uniforms, `shiftConfig`), `src/clinic/models.js` (plain low-poly animals with dot eyes only, beds, shelves, desk, gate, cocoa machine, chart), `src/clinic/clinic.js` (ClinicGame, kind 'clinic').
+- Save key `clinic`: next shift, coins, stars per shift, upgrades, uniforms. A shift isn't saved mid-way; quitting restarts it.
+- Photo/camera pictures are rendered into a 256×256 render target and shown in the desk panel; pretenders with the 'photo'/'camera' tell reveal their true animal there.
+- Desk camera assist: when standing at the desk with a patient at the window, the camera turns to face the window (any manual look pauses it for 2.5 s).
+- Mini-games are HTML overlays (`#cmini`) that pause the shift; "Do it later" closes them without penalty.
+- Gentle rules: no deaths, no chasing monsters. Mistakes count as "little mix-ups" and only affect stars.
+- Test: `tests/clinictest.mjs` — 18 checks (desk, check-in, walking to rooms, scan, wrong/right item, shelves, turning away pretenders, photo/camera, shooing, all 3 mini-games, cocoa, shift end + save, shop, reload, shift-2 unlocks).

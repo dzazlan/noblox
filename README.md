@@ -103,3 +103,11 @@ Family-only multiplayer, so you can be each other's neighbours:
 3. Your gardens sit side by side (up to 4). Walk over and visit, water each other's plants with the watering can (the owner gets a boost and a "💧 watered your…" message), and send waves with the emote buttons 👋 ❤️ 👍 😂 🌱.
 
 Safety: there is no chat and no public list of rooms. Only someone who knows the code can join, and the room disappears when the host leaves. Visitors can't harvest or dig up your plants. Connections are peer-to-peer (WebRTC) using the free PeerJS cloud only to introduce the two devices; game data goes directly between them. Both devices need internet.
+
+## 🐾 Pawprint Clinic
+A cosy evening shift at an animal clinic — an original, kid-friendly take on the "anomaly hospital" idea, with nothing scary in it.
+- **Front desk:** animals walk up to the window. Look closely: a costume zipper 🤐, sneakers 👟 or ears that don't match mean a sneaky pretender (a raccoon, fox or goose in a costume). From shift 2 a 📷 photo can show who they really are, and from shift 3 the 📺 security camera. ✅ Check in real patients and say 🚪 Not today! to pretenders.
+- **Rooms:** 🔬 scan the patient, then bring the right item from the Supplies shelves (🤧→🍯, 🐾→🩹, 🥵→🧊, 😣→🧴, 🤢→🍵, 😟→🧸 — a chart on the wall shows it). A wrong item just gets a "not that one!".
+- **Special rooms:** X-ray (copy the lights), Heart Room (tap hearts, skip rain clouds), Fix-it Room (use the tools in order). They unlock on shifts 2, 3 and 4.
+- **Extras:** shoo out pretenders that sneak in, mop up puddles, find the lost kitten, help 🚑 ambulance patients (shift 4+) quickly for double coins, and drink ☕ cocoa when you get sleepy.
+- **Between shifts:** stars, coins, a shop with upgrades (quick scanner, roller shoes, comfy chairs, big cocoa mug, lucky bell) and uniforms. Shifts keep going with a few more patients each time.

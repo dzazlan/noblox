@@ -181,3 +181,45 @@ button[disabled] { opacity: .5; }
 .mp-code { font-size: 22px; }
 .mp-code b { font-size: 40px; letter-spacing: 6px; color: #ffd23f; }
 .mp-err { color: #ffb4b4; font-weight: 700; }
+
+/* ---------------- Pawprint Clinic */
+.gamecard.clinic { background: linear-gradient(135deg, #7fe0d4 0%, #2bb5a8 50%, #3a2f6a 100%); }
+#cdesk { position: absolute; left: 50%; bottom: calc(16px + var(--safe-b)); transform: translateX(-50%) translateY(30px); opacity: 0; pointer-events: none; transition: .2s; display: flex; gap: 12px; align-items: center; background: rgba(20,30,40,.88); color: #fff; border-radius: 20px; padding: 12px; max-width: min(720px, 70vw); border: 3px solid #2bb5a8; }
+#cdesk.show { opacity: 1; pointer-events: auto; transform: translateX(-50%); }
+#cdesk img, #cdesk .noimg { width: 128px; height: 128px; border-radius: 12px; flex: none; }
+#cdesk .noimg { background: rgba(255,255,255,.08); display: grid; place-items: center; font-size: 54px; }
+#cdesk .dinfo { display: flex; flex-direction: column; gap: 4px; font-size: 20px; }
+#cdesk .dinfo small { font-size: 14px; opacity: .8; }
+#cdesk .drow { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+#cheld { position: absolute; left: calc(14px + var(--safe-l)); top: calc(118px + var(--safe-t)); background: rgba(255,255,255,.92); color: #222; border-radius: 16px; padding: 6px 12px; display: flex; align-items: center; gap: 8px; font-weight: 800; pointer-events: none !important; }
+#cheld span { font-size: 34px; }
+.ctr.energy .ebar { width: 110px; height: 14px; background: rgba(255,255,255,.2); border-radius: 8px; overflow: hidden; }
+.ctr.energy .ebar i { display: block; height: 100%; background: linear-gradient(90deg, #ffd23f, #7ed957); }
+.ctr.energy.low { animation: pulse 1s infinite; }
+@keyframes pulse { 50% { transform: scale(1.08); } }
+#hud.clinic #cdesk.show ~ #btnUse { display: none; }
+.minipanel { max-width: 640px; text-align: center; }
+.simon { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; width: min(340px, 70vw); margin: 10px auto; }
+.simon button { aspect-ratio: 1; border-radius: 24px; border: 4px solid rgba(255,255,255,.4); opacity: .55; transition: opacity .1s, transform .1s; }
+.simon button.lit { opacity: 1; transform: scale(1.06); box-shadow: 0 0 30px rgba(255,255,255,.8); }
+.hmeter { height: 22px; background: rgba(255,255,255,.15); border-radius: 12px; overflow: hidden; margin: 8px 0; }
+.hmeter i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #ff8fb8, #ff4b6b); transition: width .2s; }
+.harea { position: relative; height: min(320px, 45vh); background: rgba(255,255,255,.06); border-radius: 18px; overflow: hidden; }
+.hitem { position: absolute; font-size: 54px; background: none; border: 0; animation: pop .3s; padding: 0; }
+@keyframes pop { from { transform: scale(0); } }
+.forder { font-size: 54px; display: flex; justify-content: center; align-items: center; gap: 10px; }
+.forder span { opacity: .45; } .forder span.ok { opacity: 1; filter: drop-shadow(0 0 8px #7ed957); }
+.forder b { font-size: 26px; opacity: .6; }
+.ftimer { height: 10px; background: rgba(255,255,255,.15); border-radius: 6px; overflow: hidden; margin: 10px 0; }
+.ftimer i { display: block; height: 100%; width: 100%; background: #ffd23f; }
+.ftools { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.ftools button { font-size: 40px; border-radius: 16px; border: 3px solid rgba(255,255,255,.25); background: rgba(255,255,255,.1); color: #fff; padding: 8px; display: flex; flex-direction: column; align-items: center; }
+.ftools small { font-size: 13px; }
+.shake { animation: shake .3s; } @keyframes shake { 25% { transform: translateX(-8px); } 75% { transform: translateX(8px); } }
+.stars { font-size: 52px; } .stars span { opacity: .25; } .stars span.on { opacity: 1; }
+.shopitem { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,.1); }
+.shopitem > div { flex: 1; } .shopitem small { display: block; opacity: .75; }
+.shopitem .em { font-size: 34px; } .shopitem .swatch { width: 38px; height: 38px; border-radius: 10px; border: 2px solid #fff; }
+.shopitem .tag { font-weight: 800; opacity: .7; font-size: 13px; }
+.btn.locked { opacity: .45; }
+#cmini { z-index: 50; }
