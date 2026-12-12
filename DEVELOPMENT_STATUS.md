@@ -59,6 +59,11 @@ _Last updated: 12 Dec 2026_
 - Assumptions: no map image was available for Ch2/Ch3, so room positions follow the walkthrough directions; Ch2 guide doesn't say where the Blue/Red keys are (placed in the plank room / end of the boss chase) or where two cheeses are (plank room, end of the chase); Ch3 computer 2's effect isn't stated (it powers the broken computer next to it)
 - Mouse redesigned: simple low-poly brown field mouse, gentle catch by default
 
+**Garden Grove (12 Dec 2026)**
+- [x] Second Little Worlds game: seed/sell/gear stalls, 19 crops, multi-harvest, weights, 5-minute restocks, weather + mutations, lightning, sprinklers, watering can, eggs & pets, bigger gardens
+- [x] Offline growth from timestamps + welcome-back summary; IndexedDB autosave every 10 s and on hide
+- [x] Tested: buy/plant/grow/harvest/sell loop, 2-hour offline growth, wet/frozen/shocked mutations, value formula, gear, egg hatch, save across reload (28 checks)
+
 ## Next
 - [ ] Trace Ch2/Ch3 corridors if community map images become available
 

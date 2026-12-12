@@ -7,12 +7,15 @@ import * as M from './engine/models.js';
 import { CHAPTERS, getChapter } from './game/levels.js';
 import { newState } from './game/rules.js';
 import { Game } from './game/game.js';
+import { GardenGame, newGardenState } from './garden/garden.js';
+import { CROPS, RARITY, GEAR, PETS, BED_PRICES, crop as cropOf, fruitValue, fruitLabel } from './garden/data.js';
 import { load, save, remove, DEFAULT_PROFILE, DEFAULT_PROGRESS, unpackState } from './save.js';
 import { icon } from './ui/icons.js';
 
 const $ = s => document.querySelector(s);
 const h = (html) => { const d = document.createElement('div'); d.innerHTML = html.trim(); return d.firstElementChild; };
 const fmtTime = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+const fmtGrow = s => s < 60 ? `${s}s` : s < 3600 ? `${Math.round(s / 60)} min` : `${(s / 3600).toFixed(1).replace('.0', '')} h`;
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 class App {
@@ -42,6 +45,7 @@ class App {
     if (this.profile.settings.friendly !== 2) { this.profile.settings.scare = 'gentle'; this.profile.settings.friendly = 2; this.saveProfile(); }
     this.profile.avatar = { ...DEFAULT_PROFILE.avatar, ...this.profile.avatar };
     this.progress = await load('progress', null) || structuredClone(DEFAULT_PROGRESS);
+    this.gardenState = await load('garden', null);
     this.runs = {};
     for (const c of CHAPTERS) this.runs[c.id] = await load('run:' + c.id, null);
     this.applySettings();
@@ -70,6 +74,7 @@ class App {
   }
   saveProfile() { save('profile', this.profile); }
   saveProgress() { save('progress', this.progress); }
+  saveGarden(st) { this.gardenState = st; save('garden', JSON.parse(JSON.stringify(st))); }
   saveRun(id, packed) { this.runs[id] = packed; save('run:' + id, packed); }
   addCheese() { this.progress.cheeseTotal = (this.progress.cheeseTotal || 0) + 1; }
 
@@ -170,6 +175,14 @@ class App {
           </button>
         </div>
         <div class="row" style="margin-top:14px">
+          <button class="gamecard garden" data-a="garden">
+            <h2>🌱 Garden Grove</h2>
+            <p>Buy seeds, grow fruit and veg, harvest rare mutated crops. Your garden keeps growing while you're away!</p>
+            <p style="margin-top:6px;font-size:14px">${this.gardenState ? `🪙 ${this.gardenState.coins.toLocaleString()} · ${this.gardenState.plants.length} plants growing` : 'New!'}</p>
+            <span class="btn play" style="display:inline-block">▶ Play</span>
+          </button>
+        </div>
+        <div class="row" style="margin-top:14px">
           <button class="btn yellow" data-a="avatar">👕 My Avatar</button>
           <button class="btn alt" data-a="parents">🔒 Grown-ups</button>
         </div>
@@ -178,6 +191,7 @@ class App {
         </div>
       </div></div></div>`, {
       cheddar: () => this.showChapters(),
+      garden: () => this.startGarden(),
       avatar: () => this.showAvatar(),
       parents: () => this.showParentGate(),
     });
@@ -266,6 +280,7 @@ class App {
       reset: (v, b) => this.twoTap(b, 'Tap again to erase everything', () => {
         this.progress = structuredClone(DEFAULT_PROGRESS); this.saveProgress();
         for (const c of CHAPTERS) { this.runs[c.id] = null; remove('run:' + c.id); }
+        this.gardenState = null; remove('garden');
         this.profile.avatar.crown = false; this.saveProfile(); this.refreshHubAvatar(); this.showParents();
       }),
     });
@@ -293,7 +308,7 @@ class App {
     g.paused = !g.paused;
     if (g.paused) {
       if (document.exitPointerLock) document.exitPointerLock();
-      this.showPause();
+      if (g.kind === 'garden') this.showGardenPause(); else this.showPause();
     } else { this.clearScreens(); this.input.reset(); }
   }
 
@@ -321,6 +336,85 @@ class App {
       restart: (v, b) => this.twoTap(b, 'Tap again to restart', () => this.startChapter(lvl.id, false)),
       quit: () => this.quitGame(),
     });
+  }
+
+  // ------------------------------------------------------------------ Garden Grove
+  startGarden() {
+    this.clearScreens();
+    if (this.game) this.game.dispose();
+    this.input.reset(); this.input.enabled = true;
+    if (!this.gardenState) this.gardenState = newGardenState();
+    this.game = new GardenGame(this, this.gardenState);
+    this.ui.hud.classList.remove('hidden');
+    this.sound.unlock(); this.sound.ambience(false);
+  }
+
+  showGardenPause() {
+    const g = this.game, st = g.state;
+    const pets = st.pets.length ? `<div class="field"><label>Your pets</label><div class="seg">${st.pets.map(id => { const p = PETS.find(q => q.id === id); return `<button class="${st.pet === id ? 'on' : ''}" data-a="pet" data-v="${id}">${p.name}</button>`; }).join('')}</div><p class="note">${PETS.find(q => q.id === st.pet)?.desc || ''}</p></div>` : '';
+    this.screen(`<div class="screen dim fadein"><div class="panel">
+      <h2>⏸ Garden Grove</h2>
+      <p>🪙 ${st.coins.toLocaleString()} · 🌱 ${st.plants.length} plants · 🧺 ${st.inventory.length} in your basket · ⭐ ${st.stats.harvested} harvested</p>
+      ${pets}
+      <div class="field"><label>How to play</label><ul class="obj">
+        <li><b>1</b>Buy seeds at the 🌱 SEEDS stall (new stock every 5 minutes)</li>
+        <li><b>2</b>Pick a seed in the bar at the bottom, stand on your garden beds and tap the yellow button to plant</li>
+        <li><b>3</b>When a plant is grown, walk up to it and harvest. Bushes and trees keep making more fruit!</li>
+        <li><b>4</b>Sell your basket at the 💰 SELL stall. Gold ×20, Rainbow ×50, Wet ×2, Frozen ×10, Shocked ×100!</li>
+        <li><b>5</b>Your garden keeps growing even when the game is closed 🌙</li>
+      </ul></div>
+      <div class="row"><button class="btn" data-a="resume">▶ Resume</button><button class="btn alt small" data-a="quit">🏠 Save & quit</button></div>
+    </div></div>`, {
+      resume: () => this.togglePause(),
+      quit: () => this.quitGame(),
+      pet: id => { g.equipPet(id); this.showGardenPause(); },
+    });
+  }
+
+  openGardenPanel(g, which) {
+    g.paused = true; g.shopOpen = which;
+    if (document.exitPointerLock) document.exitPointerLock();
+    const close = () => { g.shopOpen = null; this.clearScreens(); g.paused = false; this.input.reset(); g.hudSig = null; };
+    const st = g.state;
+    const head = (title) => `<div class="gp-head"><h2>${title}</h2><div class="gp-coins">🪙 ${st.coins.toLocaleString()}</div><button class="btn alt small" data-a="close">✕ Close</button></div>`;
+    if (which === 'seeds') {
+      g.syncShop();
+      const t = g.restockIn();
+      const cards = CROPS.map(c => {
+        const r = RARITY[c.rarity], n = g.stock[c.id];
+        return `<div class="gp-card ${n ? '' : 'out'}" style="--rc:${r.color}">
+          <div class="gp-dot" style="background:${c.color}"></div>
+          <div class="gp-info"><b>${c.name}</b><small style="color:${r.color}">${r.name} · ${c.multi ? 'keeps fruiting' : 'single harvest'}</small><small>Grows in ${fmtGrow(c.grow)} · sells ~🪙${c.sell.toLocaleString()}</small></div>
+          <div class="gp-buy"><span>🪙 ${c.price.toLocaleString()}</span><button class="btn small ${st.coins >= c.price && n ? '' : 'alt'}" data-a="buy" data-v="${c.id}" ${n ? '' : 'disabled'}>${n ? `Buy (${n} left)` : 'Sold out'}</button>${st.seeds[c.id] ? `<small>You have ${st.seeds[c.id]}</small>` : ''}</div></div>`;
+      }).join('');
+      this.screen(`<div class="screen dim fadein"><div class="panel gp">${head('🌱 Seed Shop')}<p class="note">New seeds arrive in <b id="restock">${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}</b>. Rare seeds don't show up often!</p><div class="gp-grid">${cards}</div></div></div>`, {
+        close, buy: id => { g.buySeed(id); this.openGardenPanel(g, 'seeds'); },
+      });
+    } else if (which === 'gear') {
+      const cards = GEAR.map(it => {
+        const price = it.id === 'bed' ? BED_PRICES[st.beds - 2] : it.price;
+        const maxed = it.id === 'bed' && st.beds >= 6;
+        return `<div class="gp-card"><div class="gp-em">${it.icon}</div><div class="gp-info"><b>${it.name}</b><small>${it.desc}</small>${it.id === 'bed' ? `<small>Beds: ${st.beds}/6</small>` : `<small>You have ${it.id === 'can' ? (st.gear.can || 0) + ' uses' : st.gear[it.id] || 0}</small>`}</div>
+          <div class="gp-buy">${maxed ? '<span>Max!</span>' : `<span>🪙 ${price.toLocaleString()}</span><button class="btn small ${st.coins >= price ? '' : 'alt'}" data-a="buy" data-v="${it.id}">Buy</button>`}</div></div>`;
+      }).join('');
+      const pets = `<div class="field"><label>Pets you can hatch</label><div class="gp-pets">${PETS.map(p => `<div><b>${p.name}</b> ${Math.round(p.chance * 100)}% — ${p.desc}</div>`).join('')}</div></div>`;
+      this.screen(`<div class="screen dim fadein"><div class="panel gp">${head('🧰 Gear Shop')}<div class="gp-grid">${cards}</div>${pets}</div></div>`, {
+        close, buy: id => { g.buyGear(id); this.openGardenPanel(g, 'gear'); },
+      });
+    } else {
+      const groups = new Map();
+      for (const f of st.inventory) { const k = fruitLabel(f); const e = groups.get(k) || { f, n: 0, v: 0 }; e.n++; e.v += g.sellValue(f); groups.set(k, e); }
+      const total = [...groups.values()].reduce((a, e) => a + e.v, 0);
+      const rows = [...groups.entries()].sort((a, b) => b[1].v - a[1].v).map(([k, e]) => `<div class="gp-row"><i class="gp-dot sm" style="background:${e.f.variant === 'gold' ? '#ffd23f' : e.f.variant === 'rainbow' ? 'linear-gradient(90deg,#f44,#fd3,#4d4,#4af,#a4f)' : cropOf(e.f.crop).color}"></i><span>${esc(k)}</span><b>×${e.n}</b><span class="v">🪙 ${e.v.toLocaleString()}</span></div>`).join('') || '<p class="note">Your basket is empty. Harvest some crops!</p>';
+      this.screen(`<div class="screen dim fadein"><div class="panel gp">${head(which === 'sell' ? '💰 Sell Stall' : '🧺 Your Basket')}
+        <div class="gp-list">${rows}</div>
+        <div class="row" style="margin-top:14px;align-items:center"><b style="font-size:22px">Total: 🪙 ${total.toLocaleString()}</b>${which === 'sell' ? `<button class="btn yellow" data-a="sell" ${st.inventory.length ? '' : 'disabled'}>Sell everything</button>` : '<span class="note">Take it to the 💰 SELL stall to get coins.</span>'}</div>
+      </div></div>`, {
+        close, sell: () => { g.sellAll(); this.openGardenPanel(g, 'sell'); },
+      });
+    }
+    clearInterval(this.restockTimer);
+    if (which === 'seeds') this.restockTimer = setInterval(() => { const el = document.getElementById('restock'); if (!el) return clearInterval(this.restockTimer); const t = g.restockIn(); el.textContent = `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; if (t >= 299) this.openGardenPanel(g, 'seeds'); }, 1000);
   }
 
   quitGame() {

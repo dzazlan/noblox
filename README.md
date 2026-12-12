@@ -40,6 +40,17 @@ Chapter 1's maze was traced from a community map image with `scripts/map-tools/d
 
 All levels, models, textures and sounds are original and generated in code. No files from any other game are used.
 
+## Garden Grove 🌱
+
+A cosy garden game inspired by Roblox garden games (our own version: own name, models and characters, no Robux, no stealing).
+
+* Start with 20 coins and 2 garden beds. Buy seeds at the **SEEDS** stall (new stock every 5 minutes; rare seeds appear rarely), plant them, harvest, and sell at the **SELL** stall.
+* 19 crops from Common to Prismatic: carrots, strawberries, blueberries, tulips, tomatoes, daffodils, corn, watermelons, pumpkins, apples, bamboo, coconuts, cacti, dragon fruit, mangoes, grapes, mushrooms, peppers and a beanstalk. Single-harvest crops clear the bed; bushes and trees **keep fruiting**.
+* **Mutations**: Gold ×20 and Rainbow ×50 (rare when fruit grows), Wet ×2 (rain), Chilled ×2 (snow), **Frozen ×10** (Wet + Chilled), **Shocked ×100** (lightning), Moonlit ×2 (night), Pollinated ×3 (bee pet). Value = base × (weight ÷ base weight)² × variant × (1 + Σ(mutation − 1)).
+* **Weather** changes every few minutes: sunny, rain, thunderstorm, snow, moonlit night, and a rare rainbow.
+* **Gear**: watering can, sprinkler, golden sprinkler, pet eggs (bunny, puppy, bee) and bigger gardens (up to 6 beds).
+* **Keeps growing while offline**: growth is based on real time, so plants grow while the iPad is off. You get a "welcome back" message when you return.
+
 ## Grown-ups area
 
 Tap **🔒 Grown-ups** and hold the button for 3 seconds:
