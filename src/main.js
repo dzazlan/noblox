@@ -39,6 +39,7 @@ class App {
 
     this.profile = await load('profile', null) || structuredClone(DEFAULT_PROFILE);
     this.profile.settings = { ...DEFAULT_PROFILE.settings, ...this.profile.settings };
+    if (this.profile.settings.friendly !== 2) { this.profile.settings.scare = 'gentle'; this.profile.settings.friendly = 2; this.saveProfile(); }
     this.profile.avatar = { ...DEFAULT_PROFILE.avatar, ...this.profile.avatar };
     this.progress = await load('progress', null) || structuredClone(DEFAULT_PROGRESS);
     this.runs = {};
@@ -253,7 +254,7 @@ class App {
     this.screen(`<div class="screen dim fadein"><div class="panel">
       <h2>⚙️ Grown-ups</h2>
       <div class="field"><label>Mouse speed</label>${seg('difficulty', [['easy', '🐢 Easy (slow mouse)'], ['normal', '🙂 Normal'], ['hard', '😈 Hard']])}</div>
-      <div class="field"><label>Scare level when caught</label>${seg('scare', [['gentle', '😊 Gentle (just a squeak)'], ['spooky', '👻 Spooky (mouse close-up)']])}</div>
+      <div class="field"><label>Scare level when caught</label>${seg('scare', [['gentle', '😊 Gentle (default)'], ['spooky', '👀 Close-up of the mouse']])}</div>
       <div class="field"><label>Play time reminder</label>${seg('playLimit', [[0, 'Off'], [20, '20 min'], [40, '40 min'], [60, '60 min']])}</div>
       <div class="field"><label>Volume</label><input type="range" min="0" max="1" step="0.05" value="${S.volume}" id="vol"></div>
       <div class="field"><label>Camera sensitivity</label><input type="range" min="0.4" max="2" step="0.1" value="${S.sensitivity}" id="sens"></div>

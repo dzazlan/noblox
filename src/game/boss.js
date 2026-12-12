@@ -63,7 +63,7 @@ export class Boss {
     const g = this.game, p = g.player;
     const away = p.pos.clone().sub(from); away.y = 0; away.normalize();
     p.vel.x = away.x * 22; p.vel.z = away.z * 22; p.vel.y = 9;
-    g.sound.locked(); g.ui.vignette.style.opacity = '0.8';
+    g.sound.locked(); g.ui.vignette.style.opacity = '0.5';
     this.renderUi();
     if (this.hearts <= 0) {
       g.toast('The Rat won this time… try again!', 3);

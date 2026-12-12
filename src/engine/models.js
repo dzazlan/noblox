@@ -77,14 +77,26 @@ export function makeMouse(color = '#5f8a4a') {
   for (const s of [-1, 1]) {
     const ear = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, 0.12, 20), fur); ear.rotation.x = Math.PI / 2; ear.position.set(s * 0.95, 0.95, -0.1); headG.add(ear);
     const inner = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 0.13, 20), pink); inner.rotation.x = Math.PI / 2; inner.position.set(s * 0.95, 0.95, -0.03); headG.add(inner);
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.26, 12, 10), std('#0c0c0c', { roughness: 0.2 })); eye.position.set(s * 0.42, 0.25, 0.95); headG.add(eye);
-    const glow = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), new THREE.MeshBasicMaterial({ color: '#ff2a2a' })); glow.position.set(s * 0.42, 0.28, 1.18); headG.add(glow); glow.visible = false;
-    g.userData['glow' + s] = glow;
-    const tooth = box(0.16, 0.28, 0.06, std('#fffbe8')); tooth.position.set(s * 0.09, -0.62, 1.55); headG.add(tooth);
+    // friendly cartoon eyes: white, big pupil, shiny highlight
+    const white = new THREE.Mesh(new THREE.SphereGeometry(0.34, 16, 12), std('#ffffff', { roughness: 0.3 })); white.scale.z = 0.6; white.position.set(s * 0.42, 0.28, 0.9); headG.add(white);
+    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.2, 14, 10), std('#1a1a1a', { roughness: 0.2 })); pupil.position.set(s * 0.42, 0.26, 1.08); headG.add(pupil);
+    const shine = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), new THREE.MeshBasicMaterial({ color: '#ffffff' })); shine.position.set(s * 0.42 + 0.07, 0.34, 1.25); headG.add(shine);
+    const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 8), std('#ff9db0', { roughness: 0.9 })); cheek.scale.set(1, 0.6, 0.4); cheek.position.set(s * 0.72, -0.25, 0.85); headG.add(cheek);
+    const glow = new THREE.Object3D(); g.userData['glow' + s] = glow;
+    const tooth = box(0.16, 0.22, 0.06, std('#fffbe8')); tooth.position.set(s * 0.09, -0.6, 1.5); headG.add(tooth);
     for (let w = 0; w < 3; w++) {
       const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 1.4), std('#222')); wh.rotation.z = Math.PI / 2 + (w - 1) * 0.18 * s; wh.position.set(s * 0.8, -0.25 - w * 0.08, 1.6); headG.add(wh);
     }
   }
+  const smile = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.04, 6, 16, Math.PI), std('#3a1a1a'));
+  smile.rotation.z = Math.PI; smile.position.set(0, -0.42, 1.58); headG.add(smile);
+  // "!" bubble shown while it chases
+  const bang = new THREE.Group();
+  const bubble = new THREE.Mesh(new THREE.SphereGeometry(0.55, 16, 12), new THREE.MeshBasicMaterial({ color: '#ffffff' })); bang.add(bubble);
+  const bar = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.45, 0.14), new THREE.MeshBasicMaterial({ color: '#ff8a00' })); bar.position.set(0, 0.08, 0.5); bang.add(bar);
+  const dot = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.14), new THREE.MeshBasicMaterial({ color: '#ff8a00' })); dot.position.set(0, -0.28, 0.5); bang.add(dot);
+  bang.position.set(0, 2.1, 0); bang.visible = false; headG.add(bang);
+  g.userData.bang = bang;
   const feet = [];
   for (const [x, z] of [[-0.9, 0.9], [0.9, 0.9], [-1.0, -0.6], [1.0, -0.6]]) {
     const f = new THREE.Mesh(new THREE.SphereGeometry(0.45, 10, 8), pink); f.scale.set(1, 0.6, 1.4); f.position.set(x, 0.25, z); f.castShadow = true; g.add(f); feet.push(f);
@@ -99,7 +111,7 @@ export function makeMouse(color = '#5f8a4a') {
   return g;
 }
 
-export function setMouseAngry(m, on) { m.userData['glow-1'].visible = on; m.userData.glow1.visible = on; }
+export function setMouseAngry(m, on) { if (m.userData.bang) m.userData.bang.visible = on; }
 
 // ------------------------------------------------------------------ pickups & props
 export function makeCheese(scale = 1) {

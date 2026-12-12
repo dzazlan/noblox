@@ -44,7 +44,7 @@ export class Sound {
   jump() { this.tone(300, 0.15, { type: 'sine', vol: 0.12, slide: 300 }); }
   step(v = 0.05) { this.noise(0.06, { vol: v, freq: 900 }); }
   thump(vol, pan) { this.tone(55, 0.25, { type: 'sine', vol: Math.min(0.6, vol), slide: -20, pan }); this.noise(0.12, { vol: vol * 0.4, freq: 200, pan }); }
-  squeak() { this.tone(1800, 0.25, { type: 'sawtooth', vol: 0.15, slide: 900 }); this.tone(2400, 0.3, { type: 'square', vol: 0.08, slide: -800, delay: 0.2 }); this.noise(0.6, { vol: 0.25, freq: 2500, type: 'bandpass', q: 3 }); }
+  squeak() { this.tone(1400, 0.12, { type: 'sine', vol: 0.18, slide: 500 }); this.tone(1700, 0.14, { type: 'sine', vol: 0.15, slide: 400, delay: 0.14 }); this.tone(600, 0.25, { type: 'triangle', vol: 0.12, slide: -200, delay: 0.32 }); }
   smash() { this.noise(0.6, { vol: 0.5, freq: 900 }); this.noise(0.3, { vol: 0.3, freq: 3000, delay: 0.05 }); this.tone(90, 0.3, { type: 'square', vol: 0.15, slide: -40 }); }
   teleport() { this.tone(200, 0.6, { type: 'sine', vol: 0.2, slide: 1600 }); this.tone(400, 0.6, { type: 'triangle', vol: 0.1, slide: 2000, delay: 0.05 }); }
   fizz() { this.noise(0.8, { vol: 0.15, freq: 6000, type: 'highpass' }); this.tone(110, 0.35, { type: 'sawtooth', vol: 0.12, slide: -40, delay: 0.9 }); }

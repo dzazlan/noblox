@@ -129,7 +129,7 @@ export class GiantMouse {
       this.stepTimer -= dt * (moving / 6);
       if (this.stepTimer <= 0) {
         this.stepTimer = 0.55;
-        const vol = Math.max(0, 1 - d / 45) * 0.7;
+        const vol = Math.max(0, 1 - d / 40) * 0.35;
         if (vol > 0.02) {
           const rel = this.pos.clone().sub(g.camera.position).normalize();
           const right = new THREE.Vector3(Math.cos(g.camYaw), 0, -Math.sin(g.camYaw));

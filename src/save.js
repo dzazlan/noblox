@@ -52,7 +52,7 @@ export async function remove(key) {
 export const DEFAULT_PROFILE = {
   name: 'Player',
   avatar: { skin: '#f5c99b', shirt: '#2b2f3a', pants: '#1c1f26', hair: 'swoop', hairColor: '#7a4a22', shoes: '#f2f2f2', crown: false },
-  settings: { difficulty: 'normal', scare: 'spooky', volume: 0.8, sensitivity: 1, playLimit: 0 },
+  settings: { difficulty: 'normal', scare: 'gentle', volume: 0.8, sensitivity: 1, playLimit: 0, friendly: 2 },
 };
 export const DEFAULT_PROGRESS = { completed: {}, secret: false, cheeseTotal: 0 };
 

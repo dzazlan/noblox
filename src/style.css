@@ -25,7 +25,7 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 #prompt { position: absolute; left: 50%; bottom: 22%; transform: translateX(-50%); background: rgba(0,0,0,.6); padding: 8px 16px; border-radius: 10px; font-weight: 700; opacity: 0; transition: opacity .15s; pointer-events: none !important; }
 #prompt.show { opacity: 1; } #prompt.locked { color: #ffb4b4; }
 @media (pointer: coarse) { #prompt { display: none; } }
-#vignette { position: absolute; inset: 0; pointer-events: none !important; background: radial-gradient(ellipse at center, transparent 45%, rgba(160,0,0,.55) 100%); opacity: 0; transition: opacity .4s; }
+#vignette { position: absolute; inset: 0; pointer-events: none !important; background: radial-gradient(ellipse at center, transparent 55%, rgba(255,200,60,.35) 100%); opacity: 0; transition: opacity .4s; }
 
 /* touch controls – layout follows the classic mobile arrangement */
 #joy { position: absolute; left: calc(40px + var(--safe-l)); bottom: calc(40px + var(--safe-b)); width: 150px; height: 150px; border-radius: 50%; background: rgba(255,255,255,.12); border: 3px solid rgba(255,255,255,.45); pointer-events: none !important; }
@@ -46,11 +46,14 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 @media (pointer: fine) { #joy, #btnJump, #btnRun { display: none; } #btnUse { bottom: calc(40px + var(--safe-b)); } }
 
 #caught { position: absolute; inset: 0; display: none; place-items: center; pointer-events: none !important; background: rgba(0,0,0,.0); }
-#caught.show { display: grid; animation: caughtFade 1.7s forwards; }
-#caught p { font-size: 64px; font-weight: 900; color: #fff; text-shadow: 0 0 20px #f00, 0 4px 0 #600; margin: 0; letter-spacing: 3px; }
+#caught.show { display: grid; align-content: center; animation: caughtFade 1.7s forwards; }
+#caught { text-align: center; }
+#caught p { font-size: 60px; font-weight: 900; color: #fff; text-shadow: 0 4px 0 #b37a00, 0 0 16px rgba(0,0,0,.4); margin: 0; }
+#caught small { display: block; font-size: 20px; font-weight: 700; text-shadow: 0 2px 3px #000; }
+#caught > * { grid-column: 1; }
 #caught .eyes { display: none; }
-#caught.spooky { background: radial-gradient(circle, transparent 30%, rgba(120,0,0,.75)); }
-@keyframes caughtFade { 0% { opacity: 0; } 10% { opacity: 1; } 75% { opacity: 1; background-color: rgba(0,0,0,0); } 100% { opacity: 1; background-color: rgba(0,0,0,1); } }
+#caught.spooky { background: radial-gradient(circle, transparent 40%, rgba(40,20,0,.5)); }
+@keyframes caughtFade { 0% { opacity: 0; transform: scale(.9); } 12% { opacity: 1; transform: scale(1); } 80% { opacity: 1; background-color: rgba(255,230,150,0); } 100% { opacity: 1; background-color: rgba(255,240,200,.85); } }
 
 /* ---------------- Menus ---------------- */
 #screens { position: absolute; inset: 0; pointer-events: none; }

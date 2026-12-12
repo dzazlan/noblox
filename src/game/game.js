@@ -262,9 +262,9 @@ export class Game {
     this.chasing = anyChase;
     if (anyChase) {
       this.heartTimer -= dt;
-      if (this.heartTimer <= 0) { this.heartTimer = closest < 15 ? 0.5 : 0.8; this.sound.heartbeat(closest < 15 ? 0.35 : 0.2); }
+      if (this.heartTimer <= 0) { this.heartTimer = closest < 15 ? 0.6 : 0.9; this.sound.heartbeat(closest < 15 ? 0.14 : 0.08); }
     }
-    this.ui.vignette.style.opacity = anyChase ? Math.max(0, 1 - closest / 30).toFixed(2) : '0';
+    this.ui.vignette.style.opacity = anyChase ? (Math.max(0, 1 - closest / 30) * 0.7).toFixed(2) : '0';
 
     this.updateCamera(dt);
     this.updateLights(dt);
@@ -633,7 +633,7 @@ export class Game {
   }
 
   // ------------------------------------------------------------------ caught / complete
-  onChaseStart() { if (!this.chasing) this.toast('The mouse sees you — RUN!', 1.6); }
+  onChaseStart() { if (!this.chasing) this.toast('The mouse spotted you — run! 🐭', 1.6); }
   onCaught(mouse) {
     if (this.caught) return;
     if (mouse.spec.grey) {
@@ -661,7 +661,7 @@ export class Game {
       this.ui.caught.classList.remove('show');
       this.respawn();
       this.caught = null;
-      this.toast('The mouse got you! Try another way.');
+      this.toast('Back at the checkpoint — your cheese is safe! Try another way.');
     }
   }
 
