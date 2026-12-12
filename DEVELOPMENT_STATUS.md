@@ -27,11 +27,16 @@ _Last updated: 12 Dec 2026_
 - [x] Checkpoint flags, "I'm stuck" button, goo/pit falls return you to the checkpoint
 - [x] HUD counters (cheese, keys, plank, axe, secret key, soda), toasts, goals list, code numbers found
 
-**Content**
-- [x] Chapter 1 – The Green Maze (9 cheese, 3 keys, keypad 4-digit code, plank pit, goo course, button, exit)
+**Chapter 1 rebuilt from the real game (12 Dec 2026)**
+- [x] Maze traced from the community Chapter 1 map (84×50 tiles incl. side areas)
+- [x] All 9 cheese placements, Green/Red/Blue keys, stairs, stone hallway, large hole, keypad 3842 with jumbled code wall, lamps room, cola, teleporting table cheese, broken bridge + board, parkour room, Button Door with 30 s timer, exit door
+- [x] Secret ending: White, Yellow, Grey, Purple keys; vents grey maze with Grey Maze Rat and 6 buttons; grey room wall map; red "?" teleport; stationary rat; Red Cheese cutscene; caught-with-Red-Cheese → Space; ??? hallway with 4 ready circles; Rat boss (Spin, Cheese Rain, Wedge Spin, Pound, shiny cheese wedges, hearts); pedestal orb; crown reward
+- [x] Automated: level checker proves main + secret endings; browser playthrough of every step (54 checks)
+- Assumptions (not stated by the wiki/map): exact table/cheese spots inside rooms, parkour room layout, grey-maze layout (procedural), boss HP (8) and player hearts (5), where the bridge "falls" you back into the maze
+
+**Content (older)**
 - [x] Chapter 2 – The Swiss Maze (7 cheese, 3 lock rooms, plank pit, portal vault with 6-digit code, boss-chase arena)
 - [x] Chapter 3 – The Factory Depths (opening obstacle course, lockers, axe + plank walls, 2 key doors, 10 cheese, space finale in low gravity)
-- [x] Secret ending (secret key → loose wall → colour lamp room → hole → secret door → teleporter → computer → crown reward)
 - [x] Chapters unlock in order; the secret can only be reached by playing
 
 ## Testing ✅
@@ -46,7 +51,11 @@ _Last updated: 12 Dec 2026_
 - Exact map layouts, codes and counts are **original** (not copied). Uncertain details were not invented as "original" mechanics.
 - The drink collectible is an original "Fizzy Fromage Soda" (it does nothing except make you burp).
 
-## Ideas / next
+## Next
+- [ ] Rebuild Chapter 2 (Emmental maze) from the real layout and wiki walkthrough
+- [ ] Rebuild Chapter 3 from the real layout and wiki walkthrough
+
+## Ideas
 - [ ] Sound/music polish, mouse growl variations
 - [ ] Mini-map (optional, grown-ups toggle)
 - [ ] More Little Worlds games in the hub

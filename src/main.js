@@ -28,7 +28,7 @@ class App {
     this.ui = {
       hud: $('#hud'), counters: $('#counters'), toast: $('#toast'), prompt: $('#prompt'), vignette: $('#vignette'),
       joy: $('#joy'), knob: $('#knob'), jump: $('#btnJump'), use: $('#btnUse'), run: $('#btnRun'), pause: $('#btnPause'),
-      caught: $('#caught'), screens: $('#screens'),
+      caught: $('#caught'), screens: $('#screens'), bossbar: $('#bossbar'),
     };
     this.ui.jump.innerHTML = icon('jump'); this.ui.run.innerHTML = icon('run'); this.ui.pause.innerHTML = icon('pause');
     this.ui.use.querySelector('i').innerHTML = icon('hand');
@@ -198,8 +198,8 @@ class App {
         <div class="btns">${ok ? cont + `<button class="btn ${run ? 'alt' : ''} small" data-a="new" data-v="${c.id}">${run ? '↺ Start over' : '▶ Play'}</button>` : ''}</div></div>`;
     }).join('');
     const sec = this.progress.secret
-      ? `<div class="chap secret"><div class="num">Secret Ending</div><h3>💾 The Developer's Room</h3><div class="meta">You found it! The golden crown is yours (see My Avatar).</div><div class="btns">${this.unlocked('ch3') ? '<button class="btn small" data-a="new" data-v="ch3">Play Chapter 3 again</button>' : ''}</div></div>`
-      : `<div class="chap secret"><div class="num">Secret Ending</div><h3>???</h3><div class="meta">${this.progress.completed.ch3 ? 'Something is hidden in Chapter 3… Some walls are not what they seem.' : 'Hidden somewhere in the chapters…'}</div></div>`;
+      ? `<div class="chap secret"><div class="num">Secret Ending</div><h3>🐀 Defeat the Rat</h3><div class="meta">You beat the Rat boss! The golden crown is yours (see My Avatar).</div><div class="btns"><button class="btn small" data-a="new" data-v="ch1">Play Chapter 1 again</button></div></div>`
+      : `<div class="chap secret"><div class="num">Secret Ending</div><h3>???</h3><div class="meta">${this.progress.completed.ch1 ? 'Go back into Chapter 1… a large door in the spawn room has opened.' : 'Escape Chapter 1 first. Then look around the spawn room…'}</div></div>`;
     this.screen(`<div class="screen dim fadein">
       <div class="back"><button class="btn alt small" data-a="back">← Back</button></div>
       <h1 class="logo" style="font-size:44px;margin-top:10px">🧀 Cheddar <em>Chase</em></h1>
@@ -299,12 +299,15 @@ class App {
   showPause() {
     const g = this.game, lvl = g.lvl, st = g.state;
     const objs = lvl.objectives.map(([t, f], i) => { const d = f(st); return `<li class="${d ? 'done' : ''}"><b>${d ? '✓' : i + 1}</b>${esc(t)}</li>`; }).join('');
+    const secretList = lvl.secretObjectives && this.progress.completed[lvl.id]
+      ? `<div class="field"><label>🔒 Secret ending</label><ul class="obj">${lvl.secretObjectives.map(([t, f], i) => { const d = f(st); return `<li class="${d ? 'done' : ''}"><b>${d ? '✓' : i + 1}</b>${esc(t)}</li>`; }).join('')}</ul></div>` : '';
     const code = lvl.code ? `<div class="field"><label>Code numbers found</label><div class="codeview">${lvl.code.split('').map((c, i) => st.cluesSeen.has(i) ? c : '_').join(' ')}</div></div>` : '';
     this.screen(`<div class="screen dim fadein"><div class="panel">
       <h2>⏸ Paused — ${lvl.name}: ${lvl.title}</h2>
       <p>🧀 ${st.cheese.size}/${lvl.cheeseNeeded} · ⏱ ${fmtTime(g.time)}</p>
       <div class="field"><label>Goals</label><ul class="obj">${objs}</ul></div>
       ${code}
+      ${secretList}
       <div class="row">
         <button class="btn" data-a="resume">▶ Resume</button>
         <button class="btn yellow small" data-a="unstuck">🚩 I'm stuck (back to checkpoint)</button>
@@ -376,11 +379,11 @@ class App {
     setTimeout(() => {
       if (res.secret) {
         const el = this.screen(`<div class="screen dim fadein"><div class="panel endcard">
-          <h2>💾 SECRET ENDING</h2>
+          <h2>🏆 SECRET ENDING — Defeat The Rat</h2>
           <div class="terminal" id="term"></div>
           <div class="big">👑</div><p><b>Reward unlocked: the Golden Cheese Crown!</b><br>It's now on your avatar.</p>
           <button class="btn" data-a="home">Back to Little Worlds</button></div></div>`, { home: () => this.quitGame() });
-        const msg = `> booting MOUSE_CONTROL.exe ...\n> mouse status: VERY SLEEPY\n> cheese stolen: ALL OF IT\n\nHello, explorer!\nYou found the secret room that nobody\nwas supposed to find. The giant mice were\njust guarding the factory's cheese.\nSince you got this far, here is a crown.\n\nThanks for playing!\n> shutting down mice ... done 🐭💤`;
+        const msg = `You touched the glowing orb...\n\nThe Rat is defeated - for now.\nYou found every hidden key, fed it\nthe Red Cheese, crossed Space and won.\nVery few players ever get this far.\n\nBut the cheese maze goes deeper...\nChapter 2 is waiting.\n\nThanks for playing!`;
         let i = 0; const t = el.querySelector('#term');
         const type = () => { if (!t.isConnected) return; t.textContent = msg.slice(0, i++); if (i <= msg.length) setTimeout(type, 28); };
         type();

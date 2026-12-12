@@ -128,9 +128,9 @@ export function makePlank(T, len = 3) {
 
 export function makeSoda() {
   const g = new THREE.Group();
-  const can = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.62, 16), std('#7b2bd6', { metalness: 0.6, roughness: 0.3 }));
+  const can = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.62, 16), std('#c8102e', { metalness: 0.6, roughness: 0.3 }));
   g.add(can);
-  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.225, 0.225, 0.2, 16), std('#ffd23f', { metalness: 0.4 })); g.add(band);
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.225, 0.225, 0.2, 16), std('#ffffff', { metalness: 0.2 })); g.add(band);
   const top = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.03, 16), std('#cccccc', { metalness: 0.8 })); top.position.y = 0.32; g.add(top);
   return g;
 }
@@ -247,5 +247,93 @@ export function makeKeypadPanel() {
   for (let r = 0; r < 4; r++) for (let c = 0; c < 3; c++) { const b = box(0.15, 0.13, 0.04, std('#9aa')); b.position.set(-0.2 + c * 0.2, 0.1 - r * 0.18, 0.07); g.add(b); }
   const led = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), new THREE.MeshBasicMaterial({ color: '#ff3030' })); led.position.set(0.32, 0.56, 0.07); g.add(led);
   g.userData.led = led; g.userData.screen = scr;
+  return g;
+}
+
+// ------------------------------------------------------------------ Chapter 1 extras
+export function makeLadder(h = 7) {
+  const g = new THREE.Group();
+  const mat = std('#b8bcc2', { metalness: 0.6, roughness: 0.4 });
+  for (const x of [-0.7, 0.7]) { const r = box(0.14, h, 0.14, mat); r.position.set(x, h / 2, 0); g.add(r); }
+  for (let y = 0.5; y < h; y += 0.55) { const r = box(1.4, 0.08, 0.1, mat); r.position.y = y; g.add(r); }
+  // truss look: diagonal braces
+  for (let y = 0.5; y < h - 0.6; y += 1.1) { const d = box(0.06, 1.3, 0.06, mat); d.position.set(0, y + 0.55, -0.12); d.rotation.z = 0.9; g.add(d); }
+  return g;
+}
+
+export function makeTable() {
+  const g = new THREE.Group();
+  const wood = std('#8a5a32', { roughness: 0.8 });
+  const top = box(1.8, 0.14, 1.4, wood); top.position.y = 1.1; g.add(top);
+  for (const [x, z] of [[-0.75, -0.55], [0.75, -0.55], [-0.75, 0.55], [0.75, 0.55]]) { const l = box(0.12, 1.05, 0.12, wood); l.position.set(x, 0.53, z); g.add(l); }
+  return g;
+}
+
+export function makeFloorLamp(color = '#fff3c4') {
+  const g = new THREE.Group();
+  const base = box(0.6, 0.1, 0.6, std('#222')); base.position.y = 0.05; g.add(base);
+  const pole = box(0.08, 2.2, 0.08, std('#333')); pole.position.y = 1.1; g.add(pole);
+  const shade = new THREE.Mesh(new THREE.ConeGeometry(0.5, 0.6, 16, 1, true), new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide }));
+  shade.position.y = 2.4; g.add(shade);
+  g.userData.shade = shade;
+  return g;
+}
+
+export function makeMouseHole() {
+  const g = new THREE.Group();
+  const arch = new THREE.Mesh(new THREE.CircleGeometry(0.7, 20, 0, Math.PI), new THREE.MeshBasicMaterial({ color: '#050505' }));
+  g.add(arch);
+  const base = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.02), new THREE.MeshBasicMaterial({ color: '#050505' }));
+  g.add(base);
+  return g;
+}
+
+export function makeWallButton() {
+  const g = new THREE.Group();
+  const plate = box(0.9, 0.9, 0.12, std('#3a3f44', { metalness: 0.5 })); g.add(plate);
+  const btn = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.18, 18), new THREE.MeshStandardMaterial({ color: '#30d158', emissive: '#0c6a26' }));
+  btn.rotation.x = Math.PI / 2; btn.position.z = 0.12; g.add(btn);
+  g.userData.btn = btn;
+  return g;
+}
+
+export function makeReadyCircle() {
+  const g = new THREE.Group();
+  const ring = new THREE.Mesh(new THREE.RingGeometry(1.2, 1.55, 32), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.9, side: THREE.DoubleSide }));
+  ring.rotation.x = -Math.PI / 2; ring.position.y = 0.04; g.add(ring);
+  const fill = new THREE.Mesh(new THREE.CircleGeometry(1.2, 32), new THREE.MeshBasicMaterial({ color: '#ffd23f', transparent: true, opacity: 0.25 }));
+  fill.rotation.x = -Math.PI / 2; fill.position.y = 0.03; g.add(fill);
+  g.userData.ring = ring;
+  return g;
+}
+
+export function makePedestal() {
+  const g = new THREE.Group();
+  const col = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.3, 2.2, 20), std('#e8e4d8', { roughness: 0.4 })); col.position.y = 1.1; g.add(col);
+  const orb = new THREE.Mesh(new THREE.SphereGeometry(0.8, 24, 18), new THREE.MeshBasicMaterial({ color: '#ffffff' })); orb.position.y = 3.2; g.add(orb);
+  const halo = new THREE.Mesh(new THREE.SphereGeometry(1.3, 20, 14), new THREE.MeshBasicMaterial({ color: '#bfe6ff', transparent: true, opacity: 0.25 })); halo.position.y = 3.2; g.add(halo);
+  g.userData.orb = orb; g.userData.halo = halo;
+  return g;
+}
+
+export function makeHeart() {
+  const s = new THREE.Shape();
+  s.moveTo(0, 0.25); s.bezierCurveTo(0, 0.5, -0.5, 0.5, -0.5, 0.15); s.bezierCurveTo(-0.5, -0.15, 0, -0.3, 0, -0.55);
+  s.bezierCurveTo(0, -0.3, 0.5, -0.15, 0.5, 0.15); s.bezierCurveTo(0.5, 0.5, 0, 0.5, 0, 0.25);
+  const geo = new THREE.ExtrudeGeometry(s, { depth: 0.2, bevelEnabled: false }); geo.center();
+  return new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: '#ff3355', emissive: '#661020' }));
+}
+
+export function makeRedCheese() {
+  const m = makeCheese(1.3);
+  m.material = new THREE.MeshStandardMaterial({ color: '#e0242c', emissive: '#4a0005', roughness: 0.4 });
+  return m;
+}
+
+export function makeChapterDoor() {
+  const g = new THREE.Group();
+  const frame = box(3.2, 5.6, 0.4, std('#ddd')); frame.position.y = 2.8; g.add(frame);
+  const light = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 5.0), new THREE.MeshBasicMaterial({ color: '#ffffff' }));
+  light.position.set(0, 2.6, 0.22); g.add(light);
   return g;
 }

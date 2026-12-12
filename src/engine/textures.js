@@ -201,3 +201,38 @@ export function crackTexture() {
   crack(128, 200, 12, -1.2); crack(128, 200, 10, 1.9); crack(128, 200, 8, 0.3);
   return toTex(c, false);
 }
+
+export function carpetTexture() {
+  const [c, x] = canvas(256, 256);
+  x.fillStyle = '#9e1b22'; x.fillRect(0, 0, 256, 256);
+  x.strokeStyle = '#e8c45a'; x.lineWidth = 6; x.strokeRect(14, -10, 228, 276);
+  for (let i = 0; i < 2500; i++) { x.fillStyle = `rgba(0,0,0,${Math.random() * 0.12})`; x.fillRect(Math.random() * 256, Math.random() * 256, 2, 2); }
+  return toTex(c);
+}
+
+/** The map painted on the wall of the Grey Room: a miniature of the level with labels. */
+export function wallMapTexture(lvl, labels) {
+  const W = lvl.map[0].length, H = lvl.map.length, s = 6;
+  const [c, x] = canvas(56 * s, 42 * s);
+  x.fillStyle = '#e9e4d4'; x.fillRect(0, 0, c.width, c.height);
+  for (let z = 0; z < Math.min(H, 42); z++) for (let i = 0; i < Math.min(W, 56); i++) {
+    const ch = lvl.map[z][i];
+    if (ch === '#') continue;
+    x.fillStyle = ch === 'z' ? '#9fd08a' : '#e9b23a';
+    x.fillRect(i * s, z * s, s, s);
+  }
+  x.font = 'bold 13px sans-serif';
+  for (const [t, px, pz, col] of labels) {
+    x.fillStyle = col || '#111'; x.fillRect(px * s - 2, pz * s - 2, s + 4, s + 4);
+    x.fillStyle = '#111'; x.strokeStyle = '#fff'; x.lineWidth = 3; x.strokeText(t, px * s + 8, pz * s + 5); x.fillText(t, px * s + 8, pz * s + 5);
+  }
+  return toTex(c, false);
+}
+
+export function questionTexture() {
+  const [c, x] = canvas(256, 256);
+  x.clearRect(0, 0, 256, 256);
+  x.font = 'bold 200px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.fillStyle = '#e01818'; x.fillText('?', 128, 136);
+  return toTex(c, false);
+}

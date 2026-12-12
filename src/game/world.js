@@ -1,11 +1,12 @@
 // Builds the 3D level from tile data and answers collision queries.
 import * as THREE from 'three';
-import { TILE, WALL_H, PLATFORM_H, DOOR_KEYS, KEY_COLORS } from './levels.js';
+import { TILE, WALL_H, PLATFORM_H, DOOR_KEYS, KEY_COLORS, FLAG_DOORS } from './levels.js';
 import { tileAt, inZone, pitGroupId, pitGroupTiles } from './rules.js';
 import * as M from '../engine/models.js';
-import { clueTexture, textTexture, crackTexture } from '../engine/textures.js';
+import { clueTexture, textTexture, crackTexture, carpetTexture } from '../engine/textures.js';
 
-const DOORISH = 'RGBYUKEXQH';
+const DOORISH = 'RGBYUKEXQHWADLCZg';
+const EVENT_DOOR_COLORS = { D: '#9a4be8', L: '#4a5057', C: '#c0262b', Z: '#151515', Q: '#f4efe0' };
 const isWallChar = c => c === '#';
 
 export class World {
@@ -23,6 +24,7 @@ export class World {
       cheese: { wall: new THREE.MeshLambertMaterial({ map: T.cheeseWall }), floor: new THREE.MeshLambertMaterial({ map: T.cheeseFloor }) },
       green: { wall: new THREE.MeshLambertMaterial({ map: T.greenWall }), floor: new THREE.MeshLambertMaterial({ map: T.greenFloor }) },
       factory: { wall: new THREE.MeshLambertMaterial({ map: T.factoryWall }), floor: new THREE.MeshLambertMaterial({ map: T.factoryFloor }) },
+      carpet: { wall: new THREE.MeshLambertMaterial({ map: T.factoryWall, color: '#d8c8c8' }), floor: new THREE.MeshLambertMaterial({ map: carpetTexture() }) },
     };
     this.ceilMat = new THREE.MeshLambertMaterial({ map: T.ceiling });
     this.pitMat = new THREE.MeshLambertMaterial({ color: '#0a0a0a' });
@@ -135,8 +137,8 @@ export class World {
     const style = this.mats[this.styleAt(x, z)];
     const S = TILE;
     let mesh;
-    if (DOOR_KEYS[c] || c === 'Q') {
-      const col = c === 'Q' ? '#f4efe0' : KEY_COLORS[DOOR_KEYS[c]];
+    if (DOOR_KEYS[c] || EVENT_DOOR_COLORS[c]) {
+      const col = EVENT_DOOR_COLORS[c] || KEY_COLORS[DOOR_KEYS[c]];
       mesh = new THREE.Group();
       const slab = new THREE.Mesh(new THREE.BoxGeometry(S, WALL_H, 0.6), new THREE.MeshStandardMaterial({ color: '#3b4046', metalness: 0.6, roughness: 0.45 }));
       slab.position.y = WALL_H / 2; slab.castShadow = true; mesh.add(slab);
@@ -144,7 +146,9 @@ export class World {
         const panel = new THREE.Mesh(new THREE.BoxGeometry(S * 0.8, 4.6, 0.05), new THREE.MeshStandardMaterial({ color: col, emissive: new THREE.Color(col).multiplyScalar(0.18), roughness: 0.5 }));
         panel.position.set(0, 2.9, s * 0.33); mesh.add(panel);
         const lock = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.8, 0.1), new THREE.MeshStandardMaterial({ color: '#222' })); lock.position.set(1.2, 2.6, s * 0.37); mesh.add(lock);
-        const kk = M.makeKey(col); kk.scale.setScalar(0.9); kk.position.set(0, 5.6, s * 0.37); if (s < 0) kk.rotation.y = Math.PI; mesh.add(kk);
+        if (DOOR_KEYS[c]) { const kk = M.makeKey(col); kk.scale.setScalar(0.9); kk.position.set(0, 5.6, s * 0.37); if (s < 0) kk.rotation.y = Math.PI; mesh.add(kk); }
+        if (c === 'Z') { const q = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 1.2), new THREE.MeshBasicMaterial({ map: textTexture(['???'], { w: 256, h: 128, bg: '#151515', fg: '#ff3b3b', font: 'bold 70px sans-serif' }) })); q.position.set(0, 4.8, s * 0.4); if (s < 0) q.rotation.y = Math.PI; mesh.add(q); }
+        if (c === 'D') { const q = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 1.0), new THREE.MeshBasicMaterial({ map: textTexture(['BUTTON', 'DOOR'], { w: 256, h: 128, bg: '#3a1a5a', fg: '#e9d4ff', font: 'bold 34px sans-serif' }) })); q.position.set(0, 5.6, s * 0.4); if (s < 0) q.rotation.y = Math.PI; mesh.add(q); }
       }
     } else if (c === 'K') {
       mesh = new THREE.Group();
@@ -152,14 +156,16 @@ export class World {
       slab.position.y = WALL_H / 2; slab.castShadow = true; mesh.add(slab);
       for (let i = 0; i < 4; i++) { const b = new THREE.Mesh(new THREE.BoxGeometry(S, 0.2, 0.8), new THREE.MeshStandardMaterial({ color: '#555' })); b.position.y = 1 + i * 1.6; mesh.add(b); }
       for (const s of [-1, 1]) { const kp = M.makeKeypadPanel(); kp.position.set(1.3, 2.8, s * 0.42); if (s < 0) kp.rotation.y = Math.PI; mesh.add(kp); (g.userData.pads ||= []).push(kp); }
-    } else if (c === 'E') {
+    } else if (c === 'E' || c === 'g') {
       mesh = new THREE.Group();
-      const barMat = new THREE.MeshStandardMaterial({ color: '#c9a227', metalness: 0.8, roughness: 0.3 });
+      const barMat = new THREE.MeshStandardMaterial({ color: c === 'g' ? '#7a8088' : '#c9a227', metalness: 0.8, roughness: 0.3 });
       for (let i = 0; i < 9; i++) { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, WALL_H), barMat); b.position.set(-S / 2 + 0.25 + i * 0.44, WALL_H / 2, 0); b.castShadow = true; mesh.add(b); }
       for (const y of [0.4, 3.5, 6.6]) { const r = new THREE.Mesh(new THREE.BoxGeometry(S, 0.25, 0.25), barMat); r.position.y = y; mesh.add(r); }
+      if (c === 'E') {
       const signTex = textTexture(['EXIT', '0/0'], { w: 256, h: 128, bg: '#102010', fg: '#7dff8a', font: 'bold 44px monospace' });
       const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 1.3), new THREE.MeshBasicMaterial({ map: signTex, side: THREE.DoubleSide }));
       sign.position.set(0, 5.2, 0.3); g.add(sign); g.userData.sign = sign;
+      }
     } else if (c === 'X') {
       mesh = new THREE.Group();
       const wm = new THREE.MeshLambertMaterial({ map: this.T.wood });
@@ -190,6 +196,13 @@ export class World {
     this.animated.push(rec);
   }
 
+  closeDoor(rec) {
+    rec.open = false;
+    this.animated = this.animated.filter(a => a !== rec);
+    rec.mesh.visible = true; rec.mesh.position.y = 0;
+    this.boxCache.clear();
+  }
+
   updateGateSign(cheese, need, extra) {
     for (const rec of this.doors.values()) {
       if (rec.c !== 'E' || rec.open) continue;
@@ -210,13 +223,15 @@ export class World {
     const minX = Math.min(...xs), maxX = Math.max(...xs), minZ = Math.min(...zs), maxZ = Math.max(...zs);
     const alongX = (maxX - minX) >= (maxZ - minZ);
     const len = ((alongX ? maxX - minX : maxZ - minZ) + 1) * TILE + 1.2;
+    const across = ((alongX ? maxZ - minZ : maxX - minX) + 1) * TILE;
+    const half = Math.max(1.1, across / 2 - 0.4);
     const m = M.makePlank(this.T, len);
-    m.scale.set(1, 1, 3.6);
+    m.scale.set(1, 1, half * 2 / 0.6);
     m.position.set((minX + maxX + 1) / 2 * TILE, -0.08, (minZ + maxZ + 1) / 2 * TILE);
     if (!alongX) m.rotation.y = Math.PI / 2;
     m.userData.box = alongX
-      ? { minX: minX * TILE - 0.6, maxX: (maxX + 1) * TILE + 0.6, minZ: (minZ + maxZ + 1) / 2 * TILE - 1.1, maxZ: (minZ + maxZ + 1) / 2 * TILE + 1.1 }
-      : { minZ: minZ * TILE - 0.6, maxZ: (maxZ + 1) * TILE + 0.6, minX: (minX + maxX + 1) / 2 * TILE - 1.1, maxX: (minX + maxX + 1) / 2 * TILE + 1.1 };
+      ? { minX: minX * TILE - 0.6, maxX: (maxX + 1) * TILE + 0.6, minZ: (minZ + maxZ + 1) / 2 * TILE - half, maxZ: (minZ + maxZ + 1) / 2 * TILE + half }
+      : { minZ: minZ * TILE - 0.6, maxZ: (maxZ + 1) * TILE + 0.6, minX: (minX + maxX + 1) / 2 * TILE - half, maxX: (minX + maxX + 1) / 2 * TILE + half };
     this.group.add(m);
     this.planks.set(groupId, m);
     this.boxCache.clear();

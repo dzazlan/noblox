@@ -15,16 +15,18 @@ export function playerPassable(lvl, st, x, z) {
   switch (c) {
     case '.': case 'z': case 'v': case '1': case '2': case '3': case 'o': case 'H': return true;
     case 'P': return st.flags.has('plank:' + pitGroupId(lvl, x, z));
-    case 'R': case 'G': case 'B': case 'Y': case 'U': case 'K': case 'E': case 'X': case 'Q': return st.opened.has(k);
-    default: return false;
+    default:
+      if (DOORS.includes(c)) return st.opened.has(k);
+      return false;
   }
 }
+export const DOORS = 'RGBYUKEXQWADLCZg';
 
 /** Mouse can only walk plain floor and opened doors – never safe rooms, vents, goo, pits or platforms. */
 export function mousePassable(lvl, st, x, z) {
   const c = tileAt(lvl, x, z);
   if (c === '.') return true;
-  if ('RGBYUKEX'.includes(c) && c !== '' ) return st.opened.has(`${x},${z}`);
+  if (DOORS.includes(c) && c !== 'g') return st.opened.has(`${x},${z}`);
   return false;
 }
 

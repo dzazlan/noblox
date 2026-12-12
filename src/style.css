@@ -121,3 +121,10 @@ input[type=range] { width: 100%; height: 34px; }
 .terminal { background: #021a06; color: #3dff6a; font-family: monospace; border-radius: 14px; padding: 16px; text-align: left; white-space: pre-wrap; font-size: 16px; line-height: 1.5; min-height: 200px; }
 .fadein { animation: fadein .35s; }
 @keyframes fadein { from { opacity: 0; transform: translateY(10px); } }
+
+#bossbar { position: absolute; left: 50%; top: calc(64px + var(--safe-t)); transform: translateX(-50%); width: min(520px, 70vw); display: none; text-align: center; pointer-events: none !important; }
+#bossbar.show { display: block; }
+#bossbar .bname { font-weight: 900; letter-spacing: 3px; text-shadow: 0 2px 4px #000; }
+#bossbar .bhp { height: 16px; background: rgba(0,0,0,.6); border: 2px solid #fff; border-radius: 10px; overflow: hidden; margin: 4px 0; }
+#bossbar .bhp i { display: block; height: 100%; background: linear-gradient(90deg, #ff3b3b, #ffb13b); transition: width .3s; }
+#bossbar .phearts { font-size: 22px; }

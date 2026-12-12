@@ -29,12 +29,14 @@ On iPad: open the link in Safari → Share → **Add to Home Screen** for a full
 
 | Chapter | Theme | Highlights |
 |---|---|---|
-| 1 – The Green Maze | Cheese corridors + green storage rooms | 9 cheese, green/red/blue keys, 4-digit wall code + keypad, plank bridge over a pit, cheese-goo obstacle course, button, exit gate |
-| 2 – The Swiss Maze | Bigger holey maze | 7 cheese, yellow/red/green lock rooms, plank pit, red portal to a 6-digit keypad vault, green portal **boss chase** arena |
-| 3 – The Factory Depths | Factory hallways | Starts with an obstacle course, slide down to the hallways, lockers to search, axe for plank walls, blue/purple doors, 10 cheese, teleporter to a **cheese in orbit** (low gravity) |
-| Secret ending | ??? | Hidden in Chapter 3: a secret key, a loose wall, a colour-changing lamp, a hole, a secret door, a teleporter and a computer. The reward is a golden crown for your avatar. |
+| 1 – The Cheese Maze | Traced from the real Chapter 1 map | 9 cheese on tables, safe zone, stairs (truss) up to the stone hallway with a large hole, Green door → white light → keypad **3842** (jumbled on the wall) → lamps room with Red Key, cola and a cheese that teleports you to a **broken bridge**, glowing white door → parkour room, Red door → board, board across the bridge → Blue Key, Blue door → green button → **Button Door open for 30 seconds**, exit door |
+| 1 – Secret ending | Same chapter, after escaping once | Large spawn door opens → **White Key** → white door up the truss → **Yellow Key** → yellow (electrical) door → **vents grey maze** with the Grey Maze Rat and **6 green buttons** → **Grey Key** → Grey room with the wall map → red **?** on a wall → stationary rat + **Purple Key** → Purple door button → **Red Cheese** → let the rat catch you → **Space** obby → red-carpet **???** hallway → **Rat boss fight** (Spin, Cheese Rain, Wedge Spin, Pound; run into shiny cheese, collect hearts) → glowing orb → 👑 |
+| 2 – The Swiss Maze | Bigger holey maze | 7 cheese, lock rooms, plank pit, portal vault with 6-digit code, boss-chase arena *(to be rebuilt from the real layout next)* |
+| 3 – The Factory Depths | Factory hallways | Obstacle course, lockers, axe & plank walls, 10 cheese, cheese in orbit *(to be rebuilt from the real layout next)* |
 
-Chapters unlock in order. The secret ending can only be reached by actually finding it in Chapter 3.
+Chapters unlock in order. Like the original, the secret ending lives in Chapter 1 and only opens after you've escaped once.
+
+Chapter 1's maze was traced from a community map image with `scripts/map-tools/digitize.py` (yellow corridors → tile grid, label gaps reconnected) and assembled with `build_ch1.py`; the walkthrough details come from the Cheese Escape Wiki (CC-BY-SA).
 
 All levels, models, textures and sounds are original and generated in code. No files from any other game are used.
 
