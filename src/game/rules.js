@@ -20,13 +20,13 @@ export function playerPassable(lvl, st, x, z) {
       return false;
   }
 }
-export const DOORS = 'RGBYUKEXQWADLCZg';
+export const DOORS = 'RGBYUKEXQWADLCZgONwhkmqjf';
 
 /** Mouse can only walk plain floor and opened doors – never safe rooms, vents, goo, pits or platforms. */
 export function mousePassable(lvl, st, x, z) {
   const c = tileAt(lvl, x, z);
   if (c === '.') return true;
-  if (DOORS.includes(c) && c !== 'g') return st.opened.has(`${x},${z}`);
+  if (DOORS.includes(c) && !'gw'.includes(c)) return st.opened.has(`${x},${z}`);
   return false;
 }
 

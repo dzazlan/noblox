@@ -80,10 +80,12 @@ export class GiantMouse {
 
   update(dt) {
     const g = this.game;
+    if (this.spec.arena && !g.state.flags.has('arena')) { this.mesh.visible = false; return 999; }
+    this.mesh.visible = true;
     if (this.idle > 0) { this.idle -= dt; this.animate(dt, 0); return; }
-    const sensed = this.canSensePlayer();
+    const sensed = (this.spec.arena && g.state.flags.has('arena') && !g.inSpace) || this.canSensePlayer();
     const diff = g.difficultyMul;
-    const rage = this.spec.arena && g.state.flags.has('arena') ? 1.25 : 1;
+    const rage = this.spec.arena && g.state.flags.has('arena') ? 1.1 : 1;
     if (sensed) {
       if (this.state !== 'chase') g.onChaseStart(this);
       this.state = 'chase'; this.lostTimer = 0; this.lastSeen = g.playerTile();

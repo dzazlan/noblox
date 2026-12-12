@@ -5,8 +5,8 @@ import { tileAt, inZone, pitGroupId, pitGroupTiles } from './rules.js';
 import * as M from '../engine/models.js';
 import { clueTexture, textTexture, crackTexture, carpetTexture } from '../engine/textures.js';
 
-const DOORISH = 'RGBYUKEXQHWADLCZg';
-const EVENT_DOOR_COLORS = { D: '#9a4be8', L: '#4a5057', C: '#c0262b', Z: '#151515', Q: '#f4efe0' };
+const DOORISH = 'RGBYUKEXQHWADLCZgONwhkmqjf';
+const EVENT_DOOR_COLORS = { D: '#9a4be8', L: '#4a5057', C: '#c0262b', Z: '#151515', Q: '#f4efe0', k: '#59606a', m: '#6a737d', q: '#6a737d' };
 const isWallChar = c => c === '#';
 
 export class World {
@@ -24,6 +24,7 @@ export class World {
       cheese: { wall: new THREE.MeshLambertMaterial({ map: T.cheeseWall }), floor: new THREE.MeshLambertMaterial({ map: T.cheeseFloor }) },
       green: { wall: new THREE.MeshLambertMaterial({ map: T.greenWall }), floor: new THREE.MeshLambertMaterial({ map: T.greenFloor }) },
       factory: { wall: new THREE.MeshLambertMaterial({ map: T.factoryWall }), floor: new THREE.MeshLambertMaterial({ map: T.factoryFloor }) },
+      wood: { wall: new THREE.MeshLambertMaterial({ map: T.wood, color: '#d9a066' }), floor: new THREE.MeshLambertMaterial({ map: T.wood, color: '#b07a44' }) },
       carpet: { wall: new THREE.MeshLambertMaterial({ map: T.factoryWall, color: '#d8c8c8' }), floor: new THREE.MeshLambertMaterial({ map: carpetTexture() }) },
     };
     this.ceilMat = new THREE.MeshLambertMaterial({ map: T.ceiling });
@@ -66,7 +67,7 @@ export class World {
           if (isWallChar(nc) && !this.space(x + dx, z + dz)) continue;
           if (isWallChar(nc) && this.space(x + dx, z + dz)) continue;
           const mat = this.mats[this.styleAt(x + dx, z + dz)].wall;
-          const yb = (nc === 'P' || nc === '~' || '123'.includes(nc)) ? -10 : 0;
+          const yb = (nc === 'P' || nc === 'p' || nc === '~' || '123'.includes(nc)) ? -10 : 0;
           const vh = (WALL_H - yb) / WALL_H, v0 = yb / WALL_H;
           if (dz === -1) quad(mat, [x1, yb, z0], [x0, yb, z0], [x0, WALL_H, z0], [x1, WALL_H, z0], [0, 0, -1], 1, vh, 0, v0);
           if (dz === 1) quad(mat, [x0, yb, z1], [x1, yb, z1], [x1, WALL_H, z1], [x0, WALL_H, z1], [0, 0, 1], 1, vh, 0, v0);
@@ -82,11 +83,11 @@ export class World {
         m.position.set(x0 + S / 2, -0.7, z0 + S / 2); m.receiveShadow = true; this.group.add(m);
         continue;
       }
-      if (c === 'P') {
+      if (c === 'P' || c === 'p') {
         quad(this.pitMat, [x0, -10, z1], [x1, -10, z1], [x1, -10, z0], [x0, -10, z0], [0, 1, 0], 1, 1);
         for (const [dx, dz] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) {
           const nc = this.t(x + dx, z + dz);
-          if (nc === 'P' || isWallChar(nc)) continue;
+          if (nc === 'P' || nc === 'p' || isWallChar(nc)) continue;
           if (dz === -1) quad(this.pitMat, [x0, -10, z0], [x1, -10, z0], [x1, 0, z0], [x0, 0, z0], [0, 0, 1], 1, 1);
           if (dz === 1) quad(this.pitMat, [x1, -10, z1], [x0, -10, z1], [x0, 0, z1], [x1, 0, z1], [0, 0, -1], 1, 1);
           if (dx === -1) quad(this.pitMat, [x0, -10, z1], [x0, -10, z0], [x0, 0, z0], [x0, 0, z1], [1, 0, 0], 1, 1);
@@ -156,6 +157,27 @@ export class World {
       slab.position.y = WALL_H / 2; slab.castShadow = true; mesh.add(slab);
       for (let i = 0; i < 4; i++) { const b = new THREE.Mesh(new THREE.BoxGeometry(S, 0.2, 0.8), new THREE.MeshStandardMaterial({ color: '#555' })); b.position.y = 1 + i * 1.6; mesh.add(b); }
       for (const s of [-1, 1]) { const kp = M.makeKeypadPanel(); kp.position.set(1.3, 2.8, s * 0.42); if (s < 0) kp.rotation.y = Math.PI; mesh.add(kp); (g.userData.pads ||= []).push(kp); }
+    } else if (c === 'w') {
+      mesh = new THREE.Group();
+      const glass = new THREE.Mesh(new THREE.BoxGeometry(S, WALL_H, 0.15), new THREE.MeshStandardMaterial({ color: '#bfe6ff', transparent: true, opacity: 0.22, roughness: 0.05, metalness: 0.2, depthWrite: false }));
+      glass.position.y = WALL_H / 2; mesh.add(glass);
+      const fr = new THREE.MeshStandardMaterial({ color: '#555' });
+      for (const y of [0.1, WALL_H - 0.1]) { const b = new THREE.Mesh(new THREE.BoxGeometry(S, 0.2, 0.3), fr); b.position.y = y; mesh.add(b); }
+    } else if (c === 'h') {
+      mesh = new THREE.Group();
+      const slab = new THREE.Mesh(new THREE.BoxGeometry(S, WALL_H, S * 0.96), style.wall); slab.position.y = WALL_H / 2; mesh.add(slab);
+    } else if (c === 'j') {
+      mesh = new THREE.Group();
+      const slab = new THREE.Mesh(new THREE.BoxGeometry(S, WALL_H, 0.5), new THREE.MeshStandardMaterial({ color: '#3a3f44' })); slab.position.y = WALL_H / 2; mesh.add(slab);
+      g.userData.glow = true;
+    } else if (c === 'f') {
+      mesh = new THREE.Group();
+      for (let i = 0; i < 7; i++) {
+        const fl = new THREE.Mesh(new THREE.ConeGeometry(0.5 + (i % 3) * 0.15, 1.6 + (i % 2) * 0.8, 6), new THREE.MeshBasicMaterial({ color: i % 2 ? '#ff8a1f' : '#ffd23f', transparent: true, opacity: 0.9 }));
+        fl.position.set(-1.5 + i * 0.5, 0.9, (i % 3 - 1) * 0.6); mesh.add(fl);
+      }
+      const glow = new THREE.PointLight('#ff7a1a', 18, 10, 1.4); glow.position.y = 1.5; mesh.add(glow);
+      g.userData.fire = mesh;
     } else if (c === 'E' || c === 'g') {
       mesh = new THREE.Group();
       const barMat = new THREE.MeshStandardMaterial({ color: c === 'g' ? '#7a8088' : '#c9a227', metalness: 0.8, roughness: 0.3 });
@@ -259,7 +281,8 @@ export class World {
     if (c === '#') { if (!sp) full(-30, WALL_H + 30); }
     else if (door && !door.open) full(-30, WALL_H + 30);
     else {
-      if (c === 'P') {
+      if (c === 'p') { /* open gap: jump over it */ }
+      else if (c === 'P') {
         const gid = pitGroupId(this.lvl, x, z); const pl = this.planks.get(gid);
         if (pl) { const b = pl.userData.box; out.push({ minX: Math.max(b.minX, x0), maxX: Math.min(b.maxX, x1), minZ: Math.max(b.minZ, z0), maxZ: Math.min(b.maxZ, z1), minY: -1, maxY: 0, kind: 'floor' }); }
       } else if (c === '~') full(-3, -0.5, 'goo');

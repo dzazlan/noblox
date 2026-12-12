@@ -6,7 +6,7 @@ import { tileAt, inZone, pitGroupId, exitReady } from './rules.js';
 import { World } from './world.js';
 import { GiantMouse } from './mouse.js';
 import * as M from '../engine/models.js';
-import { clueTexture, wallMapTexture, questionTexture } from '../engine/textures.js';
+import { clueTexture, wallMapTexture, questionTexture, textTexture } from '../engine/textures.js';
 import { packState } from '../save.js';
 import { icon } from '../ui/icons.js';
 
@@ -117,7 +117,29 @@ export class Game {
       const taken = this.state.taken.has(i);
       switch (o.type) {
         case 'cheese': if (!taken) { e.mesh = M.makeCheese(1.3); e.float = o.table ? 1.75 : 1.3; } break;
-        case 'key': if (!taken) { e.mesh = M.makeKey(KEY_COLORS[o.color]); e.mesh.scale.setScalar(1.4); e.float = o.table ? 1.7 : 1.4; } break;
+        case 'key': if (!taken) { e.mesh = o.card ? M.makeKeyCard(KEY_COLORS[o.color]) : M.makeKey(KEY_COLORS[o.color]); e.mesh.scale.setScalar(o.card ? 1.3 : 1.4); e.float = o.table ? 1.7 : 1.4; } break;
+        case 'item': if (!taken) { e.mesh = M.makeToolItem(o.item); e.float = o.table ? 1.7 : 1.2; } break;
+        case 'lever': {
+          e.mesh = M.makeLever(); e.fixed = true; e.interact = true;
+          const [dx, dz] = this.wallDir(o.x, o.z);
+          e.mesh.position.set(c.x + dx * (TILE / 2 - 0.1), 2.0, c.z + dz * (TILE / 2 - 0.1)); e.mesh.rotation.y = Math.atan2(-dx, -dz);
+          if (this.state.flags.has(o.flag)) e.mesh.userData.arm.rotation.x = 0.6;
+          break;
+        }
+        case 'pc': {
+          e.mesh = M.makeComputer(); e.fixed = true; e.interact = true; this.againstWall(o, e.mesh, 3, 1.4);
+          e.mesh.userData.screen.material = new THREE.MeshBasicMaterial({ color: this.state.flags.has(o.flag) ? '#2aff6a' : o.broken ? '#202020' : '#2a4aff' });
+          break;
+        }
+        case 'countwall': {
+          const [dx, dz] = this.wallDir(o.x, o.z);
+          e.mesh = new THREE.Mesh(new THREE.PlaneGeometry(4, 2.4), new THREE.MeshBasicMaterial({ color: '#ffffff' }));
+          e.mesh.position.set(c.x + dx * (TILE / 2 - 0.03), 4.2, c.z + dz * (TILE / 2 - 0.03)); e.mesh.rotation.y = Math.atan2(-dx, -dz); e.fixed = true;
+          this.countWall = e.mesh; this.countWallKey = null;
+          break;
+        }
+        case 'desk': { e.mesh = M.makeTable(); e.fixed = true; e.mesh.scale.set(1.3, 1, 1); e.mesh.position.set(c.x, 0, c.z); const mon = M.makeComputer(); mon.scale.setScalar(0.45); mon.position.set(0, 0.6, 0); e.mesh.add(mon); this.world.addPropBox(o.x, o.z, { minX: c.x - 1.2, maxX: c.x + 1.2, minZ: c.z - 0.9, maxZ: c.z + 0.9, minY: 0, maxY: 1.2, kind: 'floor' }); break; }
+        case 'endgame': case 'scripted': break;
         case 'redcheese': if (!taken) { e.mesh = M.makeRedCheese(); e.float = 1.75; e.hidden = !this.state.flags.has('redbutton'); } break;
         case 'ladder': {
           e.mesh = M.makeLadder(WALL_H); e.fixed = true; e.interact = true;
@@ -140,6 +162,20 @@ export class Game {
           e.mesh.position.set(c.x + dx * (TILE / 2 - 0.03), 3.4, c.z + dz * (TILE / 2 - 0.03)); e.mesh.rotation.y = Math.atan2(-dx, -dz); e.fixed = true;
           break;
         }
+        case 'endgame':
+          if (d < 1.8 && this.state.flags.has(o.after) && !this.state.flags.has('endgame')) {
+            this.state.flags.add('endgame'); this.sound.teleport(); this.placePlayer(o.to); this.state.checkpoint = o.to;
+            this.toast('You were sent back to the very beginning… the end game starts now!', 4); this.persist();
+          }
+          break;
+        case 'scripted':
+          if (d < 6 && !this.scripted && !this.state.flags.has('hallwaydone')) {
+            this.scripted = 1.6;
+            const r = this.entities.find(f => f.o.type === 'statrat' && f.o.facing !== undefined);
+            if (r) { r.mesh.visible = true; r.hidden = false; this.scriptRat = r.mesh; }
+            this.toast('…something is coming down the hallway!', 2);
+          }
+          break;
         case 'redq': {
           const [dx, dz] = this.wallDir(o.x, o.z);
           e.mesh = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 1.8), new THREE.MeshBasicMaterial({ map: questionTexture(), transparent: true }));
@@ -147,7 +183,7 @@ export class Game {
           e.pos.set(c.x + dx * (TILE / 2 - 0.8), 0, c.z + dz * (TILE / 2 - 0.8));
           break;
         }
-        case 'statrat': { e.mesh = M.makeMouse('#9a7350'); e.fixed = true; e.mesh.position.set(c.x, 0, c.z); e.mesh.rotation.y = -Math.PI / 2; break; }
+        case 'statrat': { e.mesh = M.makeMouse('#9a7350'); e.fixed = true; e.mesh.position.set(c.x, 0, c.z); e.mesh.rotation.y = o.facing ?? -Math.PI / 2; if (o.hidden) e.hidden = true; break; }
         case 'gbutton': {
           e.mesh = M.makeWallButton(); e.fixed = true; e.interact = true;
           const [dx, dz] = this.wallDir(o.x, o.z);
@@ -188,7 +224,11 @@ export class Game {
           break;
         }
         case 'shelf': e.mesh = M.makeShelf(this.T); e.fixed = true; this.againstWall(o, e.mesh, 2.5, 1.1); break;
-        case 'crates': e.mesh = M.makeCrates(this.T); e.fixed = true; this.againstWall(o, e.mesh, 1.7, 1.7); break;
+        case 'crates':
+          e.mesh = M.makeCrates(this.T); e.fixed = true;
+          if (o.free) { e.mesh.position.set(c.x, 0, c.z); this.world.addPropBox(o.x, o.z, { minX: c.x - 0.85, maxX: c.x + 0.85, minZ: c.z - 0.85, maxZ: c.z + 0.85, minY: 0, maxY: 1.6, kind: 'floor' }); }
+          else this.againstWall(o, e.mesh, 1.7, 1.7);
+          break;
         case 'locker': {
           e.mesh = M.makeLocker(); e.fixed = true; this.againstWall(o, e.mesh, 1.35, 1.05); e.interact = true;
           if (this.state.searched.has(i)) e.mesh.userData.door.rotation.y = -1.9;
@@ -253,6 +293,9 @@ export class Game {
     this.updateTriggers(dt);
     this.syncFlagDoors();
     this.updateButtonTimer(dt);
+    this.updateHack(dt);
+    this.updateScript(dt);
+    this.updateCountWall();
     if (this.boss) this.boss.update(dt);
     const nearest = this.updateInteract();
     if (inp.consumeUse() && nearest) nearest.use();
@@ -383,8 +426,22 @@ export class Game {
       const d = Math.hypot(p.x - e.pos.x, p.z - e.pos.z);
       const dy = p.y - (e.float ? e.float - 1.2 : 0);
       switch (o.type) {
-        case 'cheese': case 'key': case 'plank': case 'soda': case 'redcheese':
+        case 'cheese': case 'key': case 'plank': case 'soda': case 'redcheese': case 'item':
           if (!this.state.taken.has(e.i) && !e.hidden && d < 2.0 && Math.abs(dy) < 2.5) this.pickup(e);
+          break;
+        case 'endgame':
+          if (d < 1.8 && this.state.flags.has(o.after) && !this.state.flags.has('endgame')) {
+            this.state.flags.add('endgame'); this.sound.teleport(); this.placePlayer(o.to); this.state.checkpoint = o.to;
+            this.toast('You were sent back to the very beginning… the end game starts now!', 4); this.persist();
+          }
+          break;
+        case 'scripted':
+          if (d < 6 && !this.scripted && !this.state.flags.has('hallwaydone')) {
+            this.scripted = 1.6;
+            const r = this.entities.find(f => f.o.type === 'statrat' && f.o.facing !== undefined);
+            if (r) { r.mesh.visible = true; r.hidden = false; this.scriptRat = r.mesh; }
+            this.toast('…something is coming down the hallway!', 2);
+          }
           break;
         case 'redq':
           if (d < 1.6 && this.portalCooldown <= 0) { this.sound.teleport(); this.placePlayer(o.to); this.portalCooldown = 1.2; this.toast('A strange room… the rat isn\'t moving.', 3); }
@@ -426,9 +483,13 @@ export class Game {
         case 'portal': case 'drop':
           if (d < 1.5 && this.portalCooldown <= 0 && p.y < 1.5) {
             if (o.secret && !this.state.flags.has('secret-seen')) this.state.flags.add('secret-seen');
-            if (o.rage) { this.state.flags.add('arena'); this.toast('RUN! Grab the cheese and get back to the portal!'); }
+            if (o.rage) { this.state.flags.add('arena'); for (const m of this.mice) if (m.spec.arena) m.reset(); this.toast('RUN! The rats are behind you — follow the path to the end!', 3); }
             if (o.type === 'drop' && o.x === 15) this.state.flags.add('slid');
             if (o.flag) this.state.flags.add(o.flag);
+            if ((o.scare && !this.state.flags.has('scare:' + o.x)) || (o.redflash && !this.state.flags.has('scare:' + o.x))) {
+              this.state.flags.add('scare:' + o.x); this.flash('#ff5a5a');
+              if (o.scare) { for (const f of this.entities) if (f.o.type === 'statrat' && f.o.hidden && f.o.facing === undefined) { f.mesh.visible = true; f.hidden = false; } this.toast('Eek! The lights went red… they\'re just statues. Find the code!', 3.5); }
+            }
             if (o.flag === 'spacedone') this.toast('You made it across Space! Follow the red carpet…', 3);
             this.sound.teleport();
             this.placePlayer(o.to); this.portalCooldown = 1.2;
@@ -447,8 +508,10 @@ export class Game {
     const o = e.o, st = this.state;
     st.taken.add(e.i);
     this.scene.remove(e.mesh);
+    if (o.type === 'item') { st.items.add(o.item); this.sound.key(); this.toast(`You got the ${o.label || o.item}!`); }
+    if (o.type === 'cheese' && o.flag) st.flags.add(o.flag);
     if (o.type === 'cheese') { st.cheese.add(e.i); this.sound.cheese(); this.toast(`Cheese! ${st.cheese.size}/${this.lvl.cheeseNeeded}`); this.app.addCheese(); }
-    if (o.type === 'key') { st.items.add('key:' + o.color); this.sound.key(); this.toast(`You got the ${o.color} key!`); }
+    if (o.type === 'key') { st.items.add('key:' + o.color); this.sound.key(); this.toast(`You got the ${o.color} ${o.card ? 'keycard' : 'key'}!`); }
     if (o.type === 'plank') { st.items.add('plank'); this.sound.key(); this.toast('You got a plank! Use it to cross a pit.'); }
     if (o.type === 'soda') { st.items.add('soda'); this.sound.fizz(); this.toast('A can of cola! Tap it to take a sip. (Interesting…)'); }
     if (o.type === 'redcheese') { st.items.add('redcheese'); this.sound.key(); this.toast('The RED CHEESE! Maybe the rat would like it… let it catch you.', 4); }
@@ -467,8 +530,8 @@ export class Game {
       let label, can, use;
       if (key) {
         can = st.items.has('key:' + key);
-        label = can ? `Unlock ${key} door` : `Needs the ${key} key`;
-        use = () => can ? this.openDoor(d, () => st.items.delete('key:' + key)) : this.lockedMsg(label);
+        label = can ? `Unlock ${key} door` : `Needs the ${key} ${this.lvl.objects.some(q => q.card && q.color === key) ? 'keycard' : 'key'}`;
+        use = () => can ? this.openDoor(d) : this.lockedMsg(label);
       } else if (d.c === 'K') {
         label = 'Use keypad'; can = true; use = () => this.app.openKeypad(lvl.code, st.cluesSeen, ok => { if (ok) this.openDoor(d); });
       } else if (d.c === 'E') {
@@ -476,9 +539,14 @@ export class Game {
         const needBtn = lvl.exitNeeds.includes('button') && !st.flags.has('button');
         label = can ? 'Open the exit gate!' : (st.cheese.size < lvl.cheeseNeeded ? `Bring all ${lvl.cheeseNeeded} cheese (${st.cheese.size}/${lvl.cheeseNeeded})` : needBtn ? 'Press the button first' : 'Locked');
         use = () => can ? this.openDoor(d) : this.lockedMsg(label);
+      } else if (d.c === 'f') {
+        can = st.items.has('extinguisher'); label = can ? 'Spray the fire extinguisher' : 'Too hot! Find a fire extinguisher';
+        use = () => { if (!can) return this.lockedMsg(label); st.flags.add('fireout'); this.sound.fizz(); this.toast('Pssshhh… the fire is out!'); this.persist(); };
+      } else if (d.c === 'w') {
+        can = false; label = 'A window… there is a room on the other side'; use = () => this.toast(label);
       } else if (FLAG_DOORS[d.c] || d.c === 'D') {
         can = false;
-        label = { D: 'Button Door — find its button', L: 'A large locked door…', C: 'Locked tight', Z: '???', g: 'Press all 6 green buttons' }[d.c];
+        label = { D: 'Locked — a button somewhere opens it', L: 'A large locked door…', C: 'Locked tight', Z: '???', g: 'Press all 6 green buttons', h: 'A wall… something might move it', k: 'Locked — maybe a lever?', m: 'Security gate — a computer controls it', q: 'Security gate — a computer controls it', j: 'A strange door… collect every cheese' }[d.c] || 'Locked';
         use = () => this.lockedMsg(label);
       } else if (d.c === 'X') {
         can = st.items.has('axe'); label = can ? 'Smash plank wall' : 'Needs an axe';
@@ -528,6 +596,17 @@ export class Game {
         st.flags.add('button'); e.mesh.userData.btn.position.y = 1.0; this.sound.good();
         this.toast(st.cheese.size >= lvl.cheeseNeeded ? 'Click! The exit gate is ready!' : `Click! Now bring all ${lvl.cheeseNeeded} cheese to the exit gate.`); this.persist();
       } });
+      if (o.type === 'lever' && !st.flags.has(o.flag)) list.push({ pos: e.mesh.position, range: 3.2, label: o.label || 'Pull the lever', can: true, use: () => {
+        st.flags.add(o.flag); e.mesh.userData.arm.rotation.x = 0.6; this.sound.door(); this.toast('Clunk! A door opened.'); this.persist();
+      } });
+      if (o.type === 'pc' && !st.flags.has(o.flag)) {
+        const has = st.items.has(o.needs), ready = !o.after || st.flags.has(o.after);
+        const label = !has ? (o.broken ? 'Broken computer — needs a toolbox' : 'Locked computer — needs the computer key') : !ready ? 'Turn on the computer next to it first' : this.hack && this.hack.e === e ? `${o.broken ? 'Repairing' : 'Hacking'}… ${Math.round(this.hack.t / 2 * 100)}%` : (o.broken ? 'Repair with the toolbox (hold)' : 'Use the computer key (hold)');
+        list.push({ pos: e.mesh.position, range: 3.8, label, can: has && ready, use: () => {
+          if (!has || !ready) return this.lockedMsg(label);
+          if (!this.hack) this.hack = { e, t: 0 };
+        } });
+      }
       if (o.type === 'ladder') list.push({ pos: e.mesh.position, range: 3.0, label: o.label || 'Climb', can: true, use: () => { this.sound.step(0.1); this.placePlayer(o.to); this.faceOpen(); } });
       if (o.type === 'gbutton' && !st.searched.has(e.i)) list.push({ pos: e.mesh.position, range: 3.0, label: 'Press the green button', can: true, use: () => {
         st.searched.add(e.i); e.mesh.userData.btn.material.color.set('#e8423a'); e.mesh.userData.btn.material.emissive.set('#5a0a0a'); this.sound.beep();
@@ -560,6 +639,7 @@ export class Game {
 
   syncFlagDoors() {
     const st = this.state;
+    if (st.cheese.size >= this.lvl.cheeseNeeded && st.flags.has('hallwaydone') && !st.flags.has('glowdoor')) { st.flags.add('glowdoor'); this.toast('The glowing door by the cheese-count wall is open!', 4); }
     for (const d of this.world.doors.values()) {
       const f = FLAG_DOORS[d.c];
       if (!f || d.open) continue;
@@ -567,6 +647,46 @@ export class Game {
       if (ok) { st.opened.add(`${d.x},${d.z}`); this.world.applyOpen(d, f === 'ch1done'); }
     }
     for (const e of this.entities) if (e.o.type === 'redcheese' && e.hidden && st.flags.has('redbutton')) { e.hidden = false; e.mesh.visible = true; }
+  }
+
+  updateHack(dt) {
+    const h = this.hack; if (!h) return;
+    const p = this.player.pos;
+    if (Math.hypot(p.x - h.e.mesh.position.x, p.z - h.e.mesh.position.z) > 4.2) { this.hack = null; this.toast('Stay at the computer until the screen turns green!'); return; }
+    h.t += dt;
+    if (Math.floor(h.t * 4) !== Math.floor((h.t - dt) * 4)) this.sound.beep();
+    if (h.t >= 2) {
+      const o = h.e.o; this.state.flags.add(o.flag); this.hack = null;
+      h.e.mesh.userData.screen.material.color.set('#2aff6a'); this.sound.good();
+      this.toast(o.broken ? 'Fixed! The computer powers on — a gate opened.' : 'The screen turned green! Doors around the map opened.', 3); this.persist();
+    }
+  }
+  updateScript(dt) {
+    if (!this.scripted) return;
+    this.scripted -= dt;
+    if (this.scriptRat) { this.scriptRat.position.x -= dt * 9; }
+    if (this.scripted <= 0) {
+      this.scripted = 0;
+      this.ui.caught.classList.add('show'); this.sound.squeak();
+      setTimeout(() => this.ui.caught.classList.remove('show'), 1700);
+      const o = this.lvl.objects.find(q => q.type === 'scripted');
+      this.state.flags.add('hallwaydone'); this.placePlayer(o.to); this.state.checkpoint = o.to;
+      if (this.scriptRat) this.scriptRat.visible = false;
+      this.toast('Back at the start — and your cheese is safe! Now go to the cheese-count wall…', 4); this.persist();
+    }
+  }
+  updateCountWall() {
+    if (!this.countWall) return;
+    const n = this.state.cheese.size, need = this.lvl.cheeseNeeded, key = `${n}/${need}`;
+    if (key === this.countWallKey) return;
+    this.countWallKey = key;
+    this.countWall.material.map?.dispose();
+    this.countWall.material.map = textTexture([`🧀 ${n} / ${need}`], { w: 512, h: 300, bg: '#0c140c', fg: n >= need ? '#7dff8a' : '#ffcc33', font: 'bold 110px sans-serif' });
+    this.countWall.material.needsUpdate = true;
+  }
+  flash(color) {
+    const v = this.ui.vignette; v.style.transition = 'none'; v.style.background = color; v.style.opacity = '0.45';
+    setTimeout(() => { v.style.transition = ''; v.style.opacity = '0'; setTimeout(() => { v.style.background = ''; }, 500); }, 350);
   }
 
   updateButtonTimer(dt) {
@@ -618,7 +738,21 @@ export class Game {
     st.searched.add(e.i);
     e.mesh.userData.door.rotation.y = -1.9;
     this.sound.door();
-    const what = e.o.contains;
+    const list = [].concat(e.o.contains || []);
+    if (list.length > 1 || (list.length === 1 && ['cheese', 'board', 'soda', 'toolbox', 'extinguisher', 'computerkey'].includes(list[0]))) {
+      const names = [];
+      for (const w of list) {
+        if (w === 'cheese') { st.cheese.add(`L${e.i}`); this.app.addCheese(); names.push('🧀 cheese'); }
+        else if (w === 'board') { st.items.add('plank'); names.push('a board'); }
+        else if (w === 'soda') { st.items.add('soda'); names.push('a can of cola'); }
+        else if (w.startsWith('key:')) { st.items.add(w); names.push(`the ${w.slice(4)} key`); }
+        else { st.items.add(w); names.push({ toolbox: 'a toolbox', axe: 'an axe', extinguisher: 'a fire extinguisher', computerkey: 'the computer key' }[w] || w); }
+      }
+      if (list.includes('cheese')) this.sound.cheese(); else this.sound.key();
+      this.toast('Found ' + names.join(' + ') + (list.includes('cheese') ? `  (${st.cheese.size}/${this.lvl.cheeseNeeded})` : ''), 3);
+      this.persist(); return;
+    }
+    const what = list[0];
     if (!what) this.toast('Empty…');
     else if (what === 'axe') { st.items.add('axe'); this.sound.key(); this.toast('You found an AXE! Smash plank walls with it.'); }
     else if (what === 'secretkey') { st.items.add('secretkey'); this.sound.key(); this.toast('A strange white key… what could it open?'); }
@@ -741,7 +875,7 @@ export class Game {
 
   renderHud(force) {
     const st = this.state, lvl = this.lvl;
-    const allKeys = [...new Set(lvl.objects.filter(o => o.type === 'key').map(o => o.color).concat(lvl.objects.filter(o => o.type === 'locker' && o.contains?.startsWith('key:')).map(o => o.contains.slice(4))))];
+    const allKeys = [...new Set(lvl.objects.filter(o => o.type === 'key').map(o => o.color).concat(lvl.objects.filter(o => o.type === 'locker').flatMap(o => [].concat(o.contains || [])).filter(w => typeof w === 'string' && w.startsWith('key:')).map(w => w.slice(4))))];
     const keyColors = allKeys.filter((k, i) => i < 4 || st.items.has('key:' + k));
     const sig = [st.cheese.size, ...st.items].join('|');
     if (!force && sig === this.hudSig) return;
@@ -751,6 +885,7 @@ export class Game {
     if (lvl.objects.some(o => o.type === 'plank')) h += `<div class="ctr ${st.items.has('plank') ? '' : 'dim'}">${icon('plank')}<b>${st.items.has('plank') ? 1 : 0}</b></div>`;
     if (st.items.has('axe')) h += `<div class="ctr">${icon('axe')}<b>1</b></div>`;
     if (st.items.has('secretkey')) h += `<div class="ctr">${icon('key', '#f5f0e0')}<b>?</b></div>`;
+    for (const [it, em] of [['computerkey', '💾'], ['toolbox', '🧰'], ['extinguisher', '🧯']]) if (st.items.has(it)) h += `<div class="ctr"><span style="font-size:26px">${em}</span></div>`;
     if (st.items.has('redcheese')) h += `<div class="ctr">${icon('cheese').replace('#ffc928', '#e0242c')}<b>!</b></div>`;
     if (st.items.has('soda')) h += `<button class="ctr soda" id="sodaBtn">${icon('soda')}</button>`;
     this.ui.counters.innerHTML = h;

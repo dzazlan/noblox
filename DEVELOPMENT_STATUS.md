@@ -51,9 +51,16 @@ _Last updated: 12 Dec 2026_
 - Exact map layouts, codes and counts are **original** (not copied). Uncertain details were not invented as "original" mechanics.
 - The drink collectible is an original "Fizzy Fromage Soda" (it does nothing except make you burp).
 
+**Chapters 2 & 3 rebuilt from published walkthroughs (12 Dec 2026)**
+- [x] Ch2: every element of the walkthrough (see README); boss-chase rats chase immediately with a head start; 30 s maze wall
+- [x] Ch3: all 15 cheese in the walkthrough order, keycards, computer key + hold-to-hack, toolbox repair, axe, fire extinguisher, rafters, count wall, end-game teleport, cheese hallway, glowing door, orbit
+- [x] New mechanics: keycards (not used up), lever, glass window, jumpable gaps, multi-item lockers, computers, fire, scripted hallway, flag doors
+- [x] Tests: solver + browser playthroughs for all three chapters (Ch1 54 checks, Ch2/3 74 checks)
+- Assumptions: no map image was available for Ch2/Ch3, so room positions follow the walkthrough directions; Ch2 guide doesn't say where the Blue/Red keys are (placed in the plank room / end of the boss chase) or where two cheeses are (plank room, end of the chase); Ch3 computer 2's effect isn't stated (it powers the broken computer next to it)
+- Mouse redesigned: simple low-poly brown field mouse, gentle catch by default
+
 ## Next
-- [ ] Rebuild Chapter 2 (Emmental maze) from the real layout and wiki walkthrough
-- [ ] Rebuild Chapter 3 from the real layout and wiki walkthrough
+- [ ] Trace Ch2/Ch3 corridors if community map images become available
 
 ## Ideas
 - [ ] Sound/music polish, mouse growl variations

@@ -341,3 +341,33 @@ export function makeChapterDoor() {
   light.position.set(0, 2.6, 0.22); g.add(light);
   return g;
 }
+
+// ------------------------------------------------------------------ Chapter 2/3 extras
+export function makeKeyCard(color) {
+  const g = new THREE.Group();
+  const card = box(1.0, 0.64, 0.05, std(color, { emissive: new THREE.Color(color).multiplyScalar(0.25), roughness: 0.4 }));
+  g.add(card);
+  const stripe = box(1.0, 0.12, 0.06, std('#222')); stripe.position.y = 0.16; g.add(stripe);
+  const chip = box(0.2, 0.16, 0.06, std('#e8c45a', { metalness: 0.7 })); chip.position.set(-0.28, -0.08, 0.01); g.add(chip);
+  return g;
+}
+
+export function makeLever() {
+  const g = new THREE.Group();
+  const plate = box(0.8, 1.2, 0.15, std('#3a3f44', { metalness: 0.5 })); g.add(plate);
+  const arm = new THREE.Group(); arm.position.z = 0.1; g.add(arm);
+  const stick = box(0.12, 0.9, 0.12, std('#bbb', { metalness: 0.7 })); stick.position.y = 0.4; arm.add(stick);
+  const knob = new THREE.Mesh(new THREE.SphereGeometry(0.15, 10, 8), std('#e8423a')); knob.position.y = 0.85; arm.add(knob);
+  arm.rotation.x = -0.6;
+  g.userData.arm = arm;
+  return g;
+}
+
+export function makeToolItem(kind) {
+  const g = new THREE.Group();
+  if (kind === 'toolbox') { const b = box(0.9, 0.5, 0.45, std('#d23a3a')); g.add(b); const h = box(0.5, 0.08, 0.08, std('#333')); h.position.y = 0.32; g.add(h); }
+  else if (kind === 'extinguisher') { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.9, 12), std('#e01818')); g.add(c); const n = box(0.3, 0.08, 0.08, std('#222')); n.position.set(0.15, 0.5, 0); g.add(n); }
+  else if (kind === 'computerkey') { const k = makeKey('#c9d1d9'); k.scale.setScalar(0.8); g.add(k); const t = box(0.3, 0.3, 0.04, std('#30d158')); t.position.x = -0.55; g.add(t); }
+  else { const k = makeKey('#c9d1d9'); g.add(k); }
+  return g;
+}

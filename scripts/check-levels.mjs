@@ -25,6 +25,8 @@ function simulate(lvl, presetFlags = []) {
       const nx = x + dx, nz = z + dz;
       if (playerPassable(lvl, st, nx, nz)) {
         if (tileHeight(tileAt(lvl, nx, nz)) - tileHeight(c) <= 1.61) out.push([nx, nz]);
+      } else if (tileAt(lvl, nx, nz) === 'p' && playerPassable(lvl, st, x + dx * 2, z + dz * 2)) {
+        out.push([x + dx * 2, z + dz * 2]);   // jump over a one-tile gap
       } else if (c === 'o' || inZone(lvl, x, z, 'space')) {
         for (let s = 2; s <= 3; s++) { const jx = x + dx * s, jz = z + dz * s; if (tileAt(lvl, jx, jz) === 'o') { out.push([jx, jz]); break; } }
       }
@@ -32,7 +34,7 @@ function simulate(lvl, presetFlags = []) {
     for (const o of lvl.objects) {
       if (!at(o, x, z) || !Array.isArray(o.to)) continue;
       if (o.type === 'portal' && o.flag === undefined) out.push(o.to);
-      else if (['portal', 'drop', 'ladder', 'redq', 'cheese'].includes(o.type)) out.push(o.to);
+      else if (['portal', 'drop', 'ladder', 'redq', 'cheese', 'scripted', 'endgame'].includes(o.type)) out.push(o.to);
     }
     if (lvl.objects.some(o => o.type === 'readycircle' && at(o, x, z))) { const b = lvl.objects.find(o => o.type === 'boss'); out.push([b.x, b.z]); }
     return out;
@@ -58,12 +60,21 @@ function simulate(lvl, presetFlags = []) {
       if (!reach.has(`${o.x},${o.z}`)) return;
       const give = what => {
         if (!what) return;
-        if (what === 'axe' || what === 'secretkey') add(st.items, what);
-        else if (what.startsWith('key:')) add(st.items, what);
+        if (Array.isArray(what)) return what.forEach((w, j) => giveOne(w, j));
+        giveOne(what, 0);
+      };
+      const giveOne = (w, j) => {
+        if (w === 'cheese') add(st.cheese, `L${i}`);
+        else if (w === 'board') { if (!st.taken.has(`b${i}`)) { st.taken.add(`b${i}`); planks++; changed = true; } }
+        else if (w.startsWith && !w.startsWith('note:')) add(st.items, w);
       };
       switch (o.type) {
-        case 'cheese': add(st.cheese, i); break;
+        case 'cheese': add(st.cheese, i); if (o.flag) add(st.flags, o.flag); break;
         case 'key': add(st.items, 'key:' + o.color); break;
+        case 'item': add(st.items, o.item); break;
+        case 'lever': add(st.flags, o.flag); break;
+        case 'pc': if (st.items.has(o.needs) && (!o.after || st.flags.has(o.after))) add(st.flags, o.flag); break;
+        case 'scripted': add(st.flags, 'hallwaydone'); break;
         case 'plank': if (!st.taken.has(i)) { st.taken.add(i); planks++; changed = true; } break;
         case 'clue': add(st.cluesSeen, o.digit); break;
         case 'button':
@@ -84,8 +95,10 @@ function simulate(lvl, presetFlags = []) {
       const c = tileAt(lvl, x, z), k = `${x},${z}`;
       if (playerPassable(lvl, st, x, z)) continue;
       const adj = DIRS.some(([dx, dz]) => reach.has(`${x + dx},${z + dz}`));
+      if (st.cheese.size >= lvl.cheeseNeeded && st.flags.has('hallwaydone')) add(st.flags, 'glowdoor');
       if (FLAG_DOORS[c] && st.flags.has(FLAG_DOORS[c])) { add(st.opened, k); continue; }
       if (!adj) continue;
+      if (c === 'f' && st.items.has('extinguisher')) add(st.flags, 'fireout');
       const keyFor = DOOR_KEYS[c];
       if (keyFor && st.items.has('key:' + keyFor)) add(st.opened, k);
       if (c === 'K' && st.cluesSeen.size >= (lvl.code?.length ?? 99)) add(st.opened, k);
@@ -108,7 +121,8 @@ for (const lvl of CHAPTERS) {
     if (Array.isArray(o.to) && tileAt(lvl, o.to[0], o.to[1]) === '#') fail(lvl, `${o.type} at ${o.x},${o.z} teleports into a wall`);
   }
   for (const m of lvl.mice) if (!mousePassable(lvl, newState(), m.x, m.z)) fail(lvl, `mouse spawn ${m.x},${m.z} not walkable`);
-  const total = lvl.objects.filter(o => o.type === 'cheese').length;
+  const total = lvl.objects.filter(o => o.type === 'cheese').length
+    + lvl.objects.filter(o => o.type === 'locker' && [].concat(o.contains || []).includes('cheese')).length;
   if (total !== lvl.cheeseNeeded) fail(lvl, `has ${total} cheese but needs ${lvl.cheeseNeeded}`);
   const clues = lvl.objects.filter(o => o.type === 'clue');
   if (lvl.code && clues.length !== lvl.code.length) fail(lvl, `code has ${lvl.code.length} digits but ${clues.length} clues`);
@@ -117,12 +131,12 @@ for (const lvl of CHAPTERS) {
   const { st, reach } = simulate(lvl);
   const exitObj = lvl.objects.find(o => o.type === 'exit' || o.type === 'orbitcheese');
   if (st.cheese.size !== total) {
-    const missing = lvl.objects.map((o, i) => [o, i]).filter(([o, i]) => o.type === 'cheese' && !st.cheese.has(i)).map(([o]) => `${o.x},${o.z}`);
+    const missing = lvl.objects.map((o, i) => [o, i]).filter(([o, i]) => (o.type === 'cheese' && !st.cheese.has(i)) || (o.type === 'locker' && [].concat(o.contains || []).includes('cheese') && !st.cheese.has(`L${i}`))).map(([o]) => `${o.type}@${o.x},${o.z}`);
     fail(lvl, `only ${st.cheese.size}/${total} cheese reachable; missing ${missing.join(' ')}`);
   }
   if (!reach.has(`${exitObj.x},${exitObj.z}`)) fail(lvl, 'exit not reachable');
   const hasSecretRun = lvl.objects.some(o => o.type === 'boss');
-  const mainTypes = ['key', 'plank', 'clue', 'button', 'locker', 'soda', 'computer'];
+  const mainTypes = ['key', 'plank', 'clue', 'button', 'locker', 'soda', 'computer', 'pc', 'item', 'lever'];
   const unreached = lvl.objects.filter(o => mainTypes.includes(o.type) && !reach.has(`${o.x},${o.z}`));
 
   // ---- secret ending (needs main ending first)
@@ -149,7 +163,7 @@ for (const lvl of CHAPTERS) {
       if (!mreach.has(k) && mousePassable(lvl, allOpen, nx, nz)) { mreach.add(k); mq.push([nx, nz]); }
     }
   }
-  if (mreach.has(lvl.spawn.join(','))) fail(lvl, 'mouse can reach the spawn point');
+  if (mreach.has(lvl.spawn.join(',')) && !lvl.noSafeZone) fail(lvl, 'mouse can reach the spawn point');
   console.log(`✓ ${lvl.id} "${lvl.title}": ${st.cheese.size}/${total} cheese, exit ${reach.has(`${exitObj.x},${exitObj.z}`) ? 'reachable' : 'NOT reachable'}${hasSecretRun ? `, secret ending ${secretOk ? 'reachable' : 'NOT reachable'}` : st.flags.has('secret') ? ', secret ending reachable' : ''}`);
 }
 

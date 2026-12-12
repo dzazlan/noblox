@@ -12,15 +12,17 @@
 //  o  floating space platform (space zone only)
 
 import CH1_MAP from './maps/ch1-map.js';
+import CH2_MAP from './maps/ch2-map.js';
+import CH3_MAP from './maps/ch3-map.js';
 
 export const TILE = 4;
 export const WALL_H = 7;
 export const PLATFORM_H = { '1': 0.8, '2': 1.6, '3': 2.4 };
-export const DOOR_KEYS = { R: 'red', G: 'green', B: 'blue', Y: 'yellow', U: 'purple', W: 'white', A: 'grey' };
+export const DOOR_KEYS = { R: 'red', G: 'green', B: 'blue', Y: 'yellow', U: 'purple', W: 'white', A: 'grey', O: 'orange', N: 'silver' };
 // Doors opened by events instead of keys: D button door, L spawn large door, C red-cheese door, Z ??? door, g grey gate
-export const FLAG_DOORS = { L: 'ch1done', C: 'redbutton', Z: 'spacedone', g: 'greybuttons' };
+export const FLAG_DOORS = { L: 'ch1done', C: 'redbutton', Z: 'spacedone', g: 'greybuttons', h: 'spawnwall', k: 'lever', m: 'comp1', q: 'comp3', j: 'glowdoor', f: 'fireout' };
 export const KEY_COLORS = {
-  red: '#e8423a', green: '#38c75a', blue: '#3a7de8', yellow: '#f2c230', purple: '#9a4be8', secret: '#f5f0e0', white: '#f4f4f4', grey: '#8a8f96',
+  red: '#e8423a', green: '#38c75a', blue: '#3a7de8', yellow: '#f2c230', purple: '#9a4be8', secret: '#f5f0e0', white: '#f4f4f4', grey: '#8a8f96', orange: '#ff8a1f', silver: '#c9d1d9',
 };
 
 class Grid {
@@ -151,175 +153,175 @@ function chapter1() {
 }
 
 // ---------------------------------------------------------------- Chapter 2
+// The Emmental Cheese Maze. Laid out from published walkthroughs of the real chapter:
+// no safe zone, L-shaped spawn hallway with a walled corner room, ladder + lever into the maze,
+// a window to a secret room, ventilation zone, four lock rooms, wooden plank room, jump map,
+// two walled rooms (30-second button), Broken Road, boss chase, keypad 129734.
 function chapter2() {
-  const g = new Grid(38, 30);
-  g.rect(1, 1, 4, 4, 'z').set(5, 2, '.').set(2, 5, '.');
-  g.h(2, 5, 23).h(7, 1, 23).h(12, 1, 23).h(17, 1, 23).h(22, 1, 23);
-  g.v(2, 5, 22).v(7, 2, 22).v(12, 2, 22).v(17, 1, 22).v(22, 1, 22);
-  g.rect(13, 13, 16, 16);                         // Holey Hall
-  g.rect(3, 8, 6, 11);                            // Big hole room
-  g.set(10, 7, '#').set(4, 12, '#').set(19, 17, '#').set(9, 22, '#').set(20, 7, '#').set(7, 19, '#');
-  g.set(22, 14, '#').set(14, 2, '#');
-  g.h(4, 8, 10).v(10, 3, 3);                      // branch to yellow key
-  g.v(20, 18, 20).h(20, 18, 19);                  // dead-end clue nook
-  g.h(9, 8, 10).v(9, 10, 10);
-  g.v(14, 18, 20);
-  // Yellow lock room (plank room)
-  g.set(24, 2, 'Y').rect(25, 1, 34, 5);
-  // Exit corridor
-  g.h(7, 23, 33).set(34, 7, 'E').rect(35, 6, 36, 8);
-  // Red lock room (portal to keypad island)
-  g.set(24, 12, 'R').rect(25, 9, 34, 13);
-  // Green lock room (portal to chase arena)
-  g.set(24, 17, 'G').rect(25, 15, 34, 19);
-  // Pit corridor → red key room
-  g.v(2, 23, 26).h(26, 2, 10).rect(5, 26, 7, 26, 'P').rect(11, 24, 14, 28);
-  // Chase arena (isolated, reached by portal)
-  g.rect(17, 24, 23, 28).rect(19, 26, 21, 26, '#');
-  // Keypad island (isolated, reached by portal)
-  g.rect(26, 22, 29, 27).set(30, 24, 'K').rect(31, 22, 35, 27);
-
   return {
-    id: 'ch2', num: 2, name: 'Chapter 2', title: 'The Swiss Maze',
-    theme: 'cheese', map: g.done(),
+    id: 'ch2', num: 2, name: 'Chapter 2', title: 'The Emmental Maze',
+    theme: 'cheese', map: CH2_MAP,
     styles: [
-      { style: 'green', x0: 0, z0: 0, x1: 5, z1: 5 }, { style: 'green', x0: 24, z0: 0, x1: 37, z1: 20 },
-      { style: 'factory', x0: 25, z0: 21, x1: 37, z1: 29 }, { style: 'green', x0: 10, z0: 23, x1: 15, z1: 29 },
+      { style: 'factory', x0: 0, z0: 0, x1: 13, z1: 9 }, { style: 'green', x0: 13, z0: 0, x1: 19, z1: 4 },
+      { style: 'factory', x0: 0, z0: 10, x1: 4, z1: 13 }, { style: 'factory', x0: 27, z0: 14, x1: 39, z1: 18 },
+      { style: 'wood', x0: 12, z0: 30, x1: 17, z1: 35 }, { style: 'factory', x0: 47, z0: 29, x1: 59, z1: 39 },
+      { style: 'green', x0: 31, z0: 22, x1: 35, z1: 25 }, { style: 'green', x0: 39, z0: 14, x1: 43, z1: 18 },
     ],
-    spawn: [2, 2], code: '418265', cheeseNeeded: 7,
+    spawn: [4, 2], code: '129734', cheeseNeeded: 7, noSafeZone: true,
     exitNeeds: [],
     mice: [
-      { x: 14, z: 14, color: '#8a6a4a', speed: 1.08 },
-      { x: 20, z: 28, color: '#6a4a8a', speed: 1.25, arena: true },
+      { x: 23, z: 27, color: '#9a7350', speed: 1.12 },
+      { x: 48, z: 3, color: '#9a7350', speed: 1.0, arena: true },
+      { x: 48, z: 4, color: '#8a6a4a', speed: 0.95, arena: true },
     ],
     objects: [
-      { type: 'cheese', x: 4, z: 9 }, { type: 'cheese', x: 20, z: 20 }, { type: 'cheese', x: 33, z: 4 },
-      { type: 'cheese', x: 13, z: 27 }, { type: 'cheese', x: 34, z: 26 }, { type: 'cheese', x: 17, z: 24 },
-      { type: 'cheese', x: 23, z: 28 },
-      { type: 'key', color: 'yellow', x: 10, z: 3 },
-      { type: 'plank', x: 30, z: 2 },
-      { type: 'key', color: 'red', x: 12, z: 25 },
-      { type: 'key', color: 'green', x: 33, z: 23 },
-      { type: 'soda', x: 9, z: 10 },
-      { type: 'clue', x: 1, z: 7, digit: 0 }, { type: 'clue', x: 14, z: 20, digit: 1 },
-      { type: 'clue', x: 23, z: 22, digit: 2 }, { type: 'clue', x: 8, z: 4, digit: 3 },
-      { type: 'clue', x: 17, z: 1, digit: 4 }, { type: 'clue', x: 1, z: 17, digit: 5 },
-      { type: 'portal', x: 33, z: 11, to: [27, 25], color: '#ff5a5a', label: 'Red portal' },
-      { type: 'portal', x: 26, z: 27, to: [32, 10], color: '#ff5a5a', label: 'Back' },
-      { type: 'portal', x: 33, z: 17, to: [18, 25], color: '#5aff7a', label: 'Green portal', rage: true },
-      { type: 'portal', x: 22, z: 25, to: [32, 16], color: '#5aff7a', label: 'Back' },
-      { type: 'checkpoint', x: 23, z: 2 }, { type: 'checkpoint', x: 26, z: 23 },
-      { type: 'checkpoint', x: 10, z: 26 }, { type: 'checkpoint', x: 23, z: 12 }, { type: 'checkpoint', x: 23, z: 17 },
-      { type: 'shelf', x: 26, z: 5 }, { type: 'shelf', x: 28, z: 5 }, { type: 'shelf', x: 34, z: 13 },
-      { type: 'crates', x: 25, z: 1 }, { type: 'crates', x: 11, z: 28 }, { type: 'crates', x: 31, z: 27 },
-      { type: 'lamp', x: 14, z: 14 }, { type: 'lamp', x: 30, z: 3 }, { type: 'lamp', x: 30, z: 11 },
-      { type: 'lamp', x: 30, z: 17 }, { type: 'lamp', x: 20, z: 26 }, { type: 'lamp', x: 33, z: 25 },
-      { type: 'lamp', x: 2, z: 2 }, { type: 'lamp', x: 5, z: 10 }, { type: 'lamp', x: 7, z: 22 },
-      { type: 'exit', x: 36, z: 7 },
+      // spawn: ladder over the wall, lever opens the door into the maze
+      { type: 'ladder', x: 2, z: 8, to: [3, 12], label: 'Climb the ladder' },
+      { type: 'ladder', x: 1, z: 11, to: [2, 7], label: 'Climb back over' },
+      { type: 'lever', x: 3, z: 11, flag: 'lever', label: 'Pull the lever' },
+      // secret room (seen through the spawn window), reached by the secret passage portal in the vents
+      { type: 'portal', x: 36, z: 15, to: [16, 2], color: '#ffffff', label: 'Secret passage' },
+      { type: 'cheese', x: 18, z: 1, table: true },
+      { type: 'key', color: 'yellow', x: 17, z: 3, table: true },
+      { type: 'portal', x: 14, z: 3, to: [29, 16], color: '#ffffff', label: 'Back', redflash: true },
+      // Broken Road: green key
+      { type: 'key', color: 'green', x: 2, z: 14 },
+      // yellow lock room = wooden plank room (blue key + cheese, drop to the walled room)
+      { type: 'key', color: 'blue', x: 13, z: 34, table: true },
+      { type: 'cheese', x: 16, z: 31, table: true },
+      { type: 'drop', x: 16, z: 34, to: [21, 33], label: 'Drop down' },
+      // green lock room -> boss chase
+      { type: 'portal', x: 42, z: 16, to: [56, 3], color: '#5aff7a', label: 'Green portal', rage: true },
+      { type: 'key', color: 'red', x: 49, z: 26, table: true },
+      { type: 'cheese', x: 50, z: 25, table: true },
+      { type: 'portal', x: 50, z: 26, to: [41, 16], color: '#5aff7a', label: 'Back' },
+      ...[[51, 2], [53, 4], [57, 6], [57, 11], [55, 16], [51, 15], [49, 19], [50, 22]].map(([x, z]) => ({ type: 'crates', x, z, free: true })),
+      // blue lock room = jump map; the button opens the walled room at spawn
+      { type: 'button', x: 41, z: 40, flag: 'spawnwall', label: 'Spawn wall' },
+      { type: 'portal', x: 40, z: 41, to: [28, 39], color: '#3a7de8', label: 'Back' },
+      // walled rooms
+      { type: 'cheese', x: 9, z: 5, table: true },
+      { type: 'button', x: 5, z: 5, opens: [21, 35], timer: 30, label: 'Maze wall' },
+      { type: 'cheese', x: 21, z: 37, table: true, flag: 'mazecheese' },
+      // red lock room in the A-shaped corridor, cheese in front -> keypad room
+      { type: 'cheese', x: 33, z: 26, table: true },
+      { type: 'portal', x: 34, z: 23, to: [49, 34], color: '#ff5a5a', label: 'Red portal', scare: true },
+      { type: 'clue', x: 48, z: 31, digit: 0 }, { type: 'clue', x: 50, z: 30, digit: 1 }, { type: 'clue', x: 52, z: 30, digit: 2 },
+      { type: 'clue', x: 53, z: 32, digit: 3 }, { type: 'clue', x: 48, z: 37, digit: 4 }, { type: 'clue', x: 51, z: 38, digit: 5 },
+      { type: 'statrat', x: 52, z: 31, hidden: true }, { type: 'statrat', x: 52, z: 37, hidden: true },
+      { type: 'cheese', x: 57, z: 34, table: true },
+      { type: 'portal', x: 48, z: 38, to: [30, 16], color: '#ffffff', label: 'Back toward the secret room' },
+      { type: 'exit', x: 46, z: 43 },
+      // checkpoints & decor
+      { type: 'checkpoint', x: 3, z: 12 }, { type: 'checkpoint', x: 27, z: 16 }, { type: 'checkpoint', x: 49, z: 33 },
+      { type: 'checkpoint', x: 30, z: 38 }, { type: 'checkpoint', x: 41, z: 15 },
+      { type: 'shelf', x: 3, z: 2 }, { type: 'shelf', x: 11, z: 2 }, { type: 'crates', x: 2, z: 5 },
+      { type: 'lamp', x: 6, z: 2 }, { type: 'lamp', x: 2, z: 6 }, { type: 'lamp', x: 16, z: 2 }, { type: 'lamp', x: 2, z: 12 },
+      { type: 'lamp', x: 33, z: 16 }, { type: 'lamp', x: 41, z: 16 }, { type: 'lamp', x: 15, z: 32 }, { type: 'lamp', x: 21, z: 37 },
+      { type: 'lamp', x: 33, z: 24 }, { type: 'lamp', x: 51, z: 34 }, { type: 'lamp', x: 57, z: 34 }, { type: 'lamp', x: 53, z: 3 },
+      { type: 'lamp', x: 49, z: 22 }, { type: 'lamp', x: 35, z: 39 }, { type: 'lamp', x: 23, z: 27 }, { type: 'lamp', x: 11, z: 19 },
+      { type: 'lamp', x: 39, z: 29 }, { type: 'lamp', x: 9, z: 41 }, { type: 'lamp', x: 43, z: 42 }, { type: 'lamp', x: 25, z: 13 },
     ],
     objectives: [
-      ['Find the yellow key', s => s.items.has('key:yellow') || s.opened.has('24,2')],
-      ['Get the plank from the yellow room', s => s.items.has('plank') || s.flags.has('plank:5,26')],
-      ['Cross the pit to the red key', s => s.items.has('key:red') || s.opened.has('24,12')],
-      ['Find all 6 code numbers on the walls', s => s.cluesSeen.size >= 6],
-      ['Take the red portal and open the iron door', s => s.opened.has('30,24')],
-      ['Take the green portal… and RUN!', s => s.flags.has('arena')],
-      ['Collect all 7 cheese', s => s.cheese.size >= 7],
-      ['Escape through the exit gate', s => s.done],
+      ['Climb the ladder and pull the lever', s => s.flags.has('lever')],
+      ['Find the secret passage in the vents — Yellow Key', s => s.items.has('key:yellow') || s.opened.has('14,30')],
+      ['Cross the Broken Road — Green Key', s => s.items.has('key:green') || s.opened.has('39,16')],
+      ['Yellow room (wooden plank room) — Blue Key', s => s.items.has('key:blue') || s.opened.has('29,39')],
+      ['Green room portal… RUN! — Red Key', s => s.items.has('key:red') || s.opened.has('33,25')],
+      ['Blue room jump map — press the button', s => s.flags.has('spawnwall')],
+      ['Spawn walled room button — maze wall opens for 30 s', s => s.flags.has('mazecheese')],
+      ['Red room portal — keypad code from the walls', s => s.opened.has('54,34')],
+      ['Collect all 7 cheese and escape', s => s.done],
     ],
   };
 }
 
 // ---------------------------------------------------------------- Chapter 3
+// Laid out from the published Chapter 3 walkthrough: 15 cheese, code door 1734, keycards,
+// computers, toolbox, axe, fire extinguisher, rafters, cheese-count wall, cheese hallway, orbit.
 function chapter3() {
-  const g = new Grid(52, 36);
-  // Start: cheese obstacle course
-  g.rect(1, 1, 3, 5, 'z').rect(4, 1, 12, 5, '~');
-  g.path('1', [4, 3, '1'], [5, 3, '2'], [6, 3, '3'], [6, 2, '2'], [7, 2, '3'], [8, 2, '2'], [8, 3, '1'],
-    [8, 4, '2'], [9, 4, '3'], [10, 4, '2'], [10, 3, '1'], [11, 3, '2'], [12, 3, '1']);
-  g.rect(13, 1, 15, 5);
-  // Factory hallways
-  const cols = [3, 10, 20, 30, 38], rows = [9, 15, 21, 27, 33];
-  for (const z of rows) g.h(z, 3, 38);
-  for (const x of cols) g.v(x, 9, 33);
-  g.set(15, 15, '#').set(25, 21, '#').set(3, 24, '#').set(30, 12, '#').set(6, 27, '#');
-  g.set(38, 18, '#').set(20, 30, '#').set(34, 33, '#').set(3, 30, '#');
-  // Rooms (inside lattice cells)
-  g.rect(5, 11, 8, 13).set(4, 12, '.');            // A: locker room (axe)
-  g.rect(12, 11, 18, 13).set(15, 10, 'X');         // B: plank wall
-  g.rect(22, 11, 28, 13).set(25, 14, 'X');         // C: plank wall
-  g.rect(32, 11, 36, 13).set(34, 10, '.');         // D
-  g.rect(5, 17, 8, 19).set(4, 18, '.');            // E
-  g.rect(12, 17, 18, 19).set(11, 18, '.');         // F
-  g.rect(22, 17, 28, 19).set(25, 16, 'B');         // G: blue door
-  g.rect(32, 17, 36, 19).set(31, 18, 'X');         // H: plank wall (secret key locker)
-  g.rect(4, 22, 9, 26);                            // I: Cheese Wheel plaza
-  g.rect(12, 23, 18, 25).set(15, 22, 'U');         // J: purple door
-  g.rect(22, 23, 28, 25).set(21, 24, '.');         // K
-  g.rect(32, 23, 36, 25).set(34, 22, 'E');         // L: exit gate → space teleporter
-      g.rect(22, 29, 28, 31).set(25, 28, '.');         // O
-  // Space (zone x 41–50): floating platforms, no walls
-  g.rect(41, 29, 44, 32, 'o');
-  g.path('o', [43, 27], [43, 25], [45, 25], [46, 25], [46, 23], [46, 22], [46, 20], [48, 20], [48, 18],
-    [48, 17], [48, 15], [46, 15], [46, 13], [46, 12], [46, 10], [46, 8]);
-  g.rect(44, 2, 49, 6, 'o');
-
   return {
-    id: 'ch3', num: 3, name: 'Chapter 3', title: 'The Factory Depths',
-    theme: 'factory', map: g.done(),
+    id: 'ch3', num: 3, name: 'Chapter 3', title: 'The Office Labyrinth',
+    theme: 'factory', map: CH3_MAP,
     styles: [
-      { style: 'cheese', x0: 0, z0: 0, x1: 16, z1: 7 }, { style: 'green', x0: 4, z0: 16, x1: 9, z1: 20 },
-      { style: 'green', x0: 4, z0: 28, x1: 19, z1: 32 }, { style: 'cheese', x0: 4, z0: 22, x1: 9, z1: 26 },
+      { style: 'cheese', x0: 0, z0: 0, x1: 16, z1: 6 }, { style: 'green', x0: 7, z0: 14, x1: 17, z1: 21 },
+      { style: 'cheese', x0: 27, z0: 37, x1: 43, z1: 40 }, { style: 'green', x0: 21, z0: 11, x1: 29, z1: 19 },
     ],
-    spawn: [2, 3], code: null, cheeseNeeded: 10,
+    zones: [{ kind: 'space', x0: 46, z0: 0, x1: 55, z1: 41 }],
+    spawn: [2, 3], code: '1734', cheeseNeeded: 15,
     exitNeeds: [],
-    zones: [{ kind: 'space', x0: 40, z0: 0, x1: 51, z1: 35 }],
     mice: [
-      { x: 20, z: 21, color: '#6b6f78', speed: 1.12 },
-      { x: 30, z: 33, color: '#7a6b5a', speed: 1.05 },
+      { x: 20, z: 10, color: '#9a7350', speed: 1.15 },
+      { x: 44, z: 20, color: '#8a6a4a', speed: 1.05 },
     ],
     objects: [
-      { type: 'cheese', x: 8, z: 4 }, { type: 'cheese', x: 16, z: 12 }, { type: 'cheese', x: 27, z: 12 },
-      { type: 'cheese', x: 36, z: 13 }, { type: 'cheese', x: 13, z: 18 }, { type: 'cheese', x: 27, z: 18 },
-      { type: 'cheese', x: 35, z: 18 }, { type: 'cheese', x: 7, z: 25 }, { type: 'cheese', x: 17, z: 24 },
-      { type: 'cheese', x: 27, z: 30 },
-      { type: 'drop', x: 15, z: 3, to: [3, 9], label: 'Slide down' },
-      { type: 'locker', x: 5, z: 11, contains: 'axe' },
-      { type: 'locker', x: 6, z: 11, contains: null },
-      { type: 'locker', x: 8, z: 11, contains: 'note:Plank walls break with an axe. Some walls just need a push…' },
-      { type: 'locker', x: 12, z: 11, contains: 'key:blue' },
-      { type: 'locker', x: 22, z: 11, contains: null },
-      { type: 'locker', x: 32, z: 11, contains: 'note:Lost a key in the far east room. — Night Guard' },
-      { type: 'locker', x: 22, z: 17, contains: 'key:purple' },
-      { type: 'locker', x: 36, z: 17, contains: null },
-      { type: 'locker', x: 32, z: 17, contains: null },
-      { type: 'locker', x: 12, z: 17, contains: null },
-      { type: 'locker', x: 28, z: 29, contains: null },
-      { type: 'soda', x: 25, z: 24 },
-      { type: 'wheel', x: 6, z: 23 },
-      { type: 'portal', x: 34, z: 25, to: [42, 31], color: '#c08bff', label: 'Teleporter to ???' },
-      { type: 'orbitcheese', x: 46, z: 4 },
-      { type: 'checkpoint', x: 3, z: 9 }, { type: 'checkpoint', x: 20, z: 15 },
-      { type: 'checkpoint', x: 34, z: 23 }, { type: 'checkpoint', x: 42, z: 30 },
-      { type: 'checkpoint', x: 13, z: 5 },
-      { type: 'shelf', x: 12, z: 13 }, { type: 'shelf', x: 18, z: 11 }, { type: 'shelf', x: 32, z: 19 },
-      { type: 'crates', x: 28, z: 23 }, { type: 'crates', x: 22, z: 31 }, { type: 'crates', x: 18, z: 19 },
-      { type: 'lamp', x: 14, z: 3 }, { type: 'lamp', x: 15, z: 12 }, { type: 'lamp', x: 25, z: 12 },
-      { type: 'lamp', x: 34, z: 12 }, { type: 'lamp', x: 25, z: 18 }, { type: 'lamp', x: 6, z: 24 },
-      { type: 'lamp', x: 15, z: 24 }, { type: 'lamp', x: 34, z: 24 }, { type: 'lamp', x: 25, z: 30 },
-      { type: 'lamp', x: 15, z: 30 }, { type: 'lamp', x: 3, z: 9 }, { type: 'lamp', x: 20, z: 27 },
+      { type: 'drop', x: 15, z: 3, to: [4, 10], label: 'Drop down' },
+      // the hole -> code door 1734 -> blue card + cheese
+      { type: 'clue', x: 6, z: 15, digit: 0 }, { type: 'clue', x: 6, z: 18, digit: 1 }, { type: 'clue', x: 6, z: 21, digit: 2 }, { type: 'clue', x: 6, z: 24, digit: 3 },
+      { type: 'key', color: 'blue', card: true, x: 5, z: 30, table: true },
+      { type: 'cheese', x: 7, z: 30, table: true },
+      // office
+      { type: 'cheese', x: 15, z: 16, table: true },
+      ...[[10, 16], [12, 16], [10, 19], [12, 19]].map(([x, z]) => ({ type: 'desk', x, z })),
+      { type: 'locker', x: 16, z: 20, contains: ['cheese', 'soda'] },
+      { type: 'key', color: 'red', card: true, x: 19, z: 14, table: true },        // behind the orange door
+      { type: 'item', item: 'computerkey', label: 'Computer key', x: 20, z: 21, table: true }, // blue room
+      // computer 1 (opposite the orange door) opens a closet
+      { type: 'pc', x: 6, z: 26, needs: 'computerkey', flag: 'comp1' },
+      { type: 'cheese', x: 9, z: 23, table: true },
+      // path right from the hole: lockers with cheese + board, red door to the final cheese
+      { type: 'locker', x: 14, z: 13, contains: ['cheese', 'board'] },
+      { type: 'locker', x: 13, z: 13, contains: ['cheese'] },
+      { type: 'cheese', x: 17, z: 12, table: true, to: [29, 38], toMsg: 'Whoa… a cheese hallway?' },
+      // second blue door -> gap -> orange card + lockers
+      { type: 'key', color: 'orange', card: true, x: 4, z: 16, table: true },
+      { type: 'locker', x: 4, z: 17, contains: ['cheese'] },
+      // orange door next to the keycode door: computer 2, broken computer 3, lockers
+      { type: 'pc', x: 2, z: 25, needs: 'computerkey', flag: 'comp2' },
+      { type: 'pc', x: 2, z: 27, needs: 'toolbox', after: 'comp2', flag: 'comp3', broken: true },
+      { type: 'locker', x: 4, z: 25, contains: ['cheese'] },
+      // plaza with the cheese-count wall
+      { type: 'countwall', x: 25, z: 12 },
+      { type: 'cheese', x: 18, z: 25, table: true },
+      { type: 'locker', x: 21, z: 25, contains: ['toolbox', 'axe'] },
+      { type: 'ladder', x: 19, z: 24, to: [31, 1], label: 'Climb the pillar' },
+      { type: 'ladder', x: 30, z: 2, to: [20, 25], label: 'Climb down' },
+      { type: 'cheese', x: 35, z: 1, table: true },                                // rafters
+      { type: 'locker', x: 30, z: 15, contains: ['extinguisher'] },
+      { type: 'cheese', x: 34, z: 15, table: true },
+      // right path: plank wall -> lockers (key, board, cheese)
+      { type: 'locker', x: 42, z: 13, contains: ['key:silver', 'board', 'cheese'] },
+      // red door left of the plank wall: fire -> cheese
+      { type: 'cheese', x: 37, z: 17, table: true },
+      // red door inside the keycode room (silver key) -> gap -> cheese, then back to the very beginning
+      { type: 'cheese', x: 12, z: 29, table: true, flag: 'ch3c13' },
+      { type: 'endgame', x: 8, z: 29, after: 'ch3c13', to: [2, 3] },
+      // cheese hallway (scripted) and the glowing door
+      { type: 'scripted', x: 35, z: 38, to: [2, 3] },
+      { type: 'statrat', x: 42, z: 38, hidden: true, facing: -Math.PI / 2 },
+      { type: 'portal', x: 31, z: 17, to: [47, 37], color: '#ffffff', label: 'Glowing passage' },
+      { type: 'orbitcheese', x: 51, z: 14 },
+      // checkpoints & decor
+      { type: 'checkpoint', x: 4, z: 10 }, { type: 'checkpoint', x: 24, z: 16 }, { type: 'checkpoint', x: 47, z: 37 }, { type: 'checkpoint', x: 6, z: 14 },
+      { type: 'lamp', x: 14, z: 3 }, { type: 'lamp', x: 10, z: 10 }, { type: 'lamp', x: 30, z: 10 }, { type: 'lamp', x: 12, z: 17 }, { type: 'lamp', x: 25, z: 15 },
+      { type: 'lamp', x: 6, z: 20 }, { type: 'lamp', x: 3, z: 26 }, { type: 'lamp', x: 19, z: 21 }, { type: 'lamp', x: 19, z: 15 }, { type: 'lamp', x: 20, z: 24 },
+      { type: 'lamp', x: 34, z: 13 }, { type: 'lamp', x: 41, z: 13 }, { type: 'lamp', x: 37, z: 16 }, { type: 'lamp', x: 33, z: 1 }, { type: 'lamp', x: 35, z: 38 },
+      { type: 'lamp', x: 44, z: 18 }, { type: 'lamp', x: 34, z: 26 }, { type: 'lamp', x: 7, z: 29 }, { type: 'lamp', x: 11, z: 29 },
     ],
     objectives: [
-      ['Beat the cheese obstacle course', s => s.flags.has('slid')],
-      ['Search the lockers for an axe', s => s.items.has('axe')],
-      ['Smash plank walls to find the blue key', s => s.items.has('key:blue') || s.opened.has('25,16')],
-      ['Open the blue door for the purple key', s => s.items.has('key:purple') || s.opened.has('15,22')],
-      ['Collect all 10 cheese', s => s.cheese.size >= 10],
-      ['Open the exit gate and take the teleporter', s => s.flags.has('space')],
-      ['Reach the cheese in orbit!', s => s.done],
+      ['Beat the obstacle course and drop into the hallway', s => s.flags.has('slid')],
+      ['Through the hole: code door — Blue Card', s => s.items.has('key:blue') || s.opened.has('17,20')],
+      ['Blue room — Computer Key', s => s.items.has('computerkey')],
+      ['Hack the computers (hold Use until the screen turns green)', s => s.flags.has('comp1') && s.flags.has('comp2')],
+      ['Find the axe, toolbox and fire extinguisher in lockers', s => s.items.has('axe') && s.items.has('toolbox') && s.items.has('extinguisher')],
+      ['Repair the broken computer', s => s.flags.has('comp3')],
+      ['Put out the fire behind the red door', s => s.flags.has('fireout')],
+      ['Collect all 15 cheese', s => s.cheese.size >= 15],
+      ['Go through the glowing door and reach the cheese in orbit', s => s.done],
     ],
   };
 }
+
 
 export const CHAPTERS = [chapter1(), chapter2(), chapter3()];
 export const getChapter = id => CHAPTERS.find(c => c.id === id);

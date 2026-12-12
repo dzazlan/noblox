@@ -285,7 +285,7 @@ class App {
     this.ui.hud.classList.remove('hidden');
     this.sound.unlock(); this.sound.ambience(true);
     this.game.toast(`${lvl.name}: ${lvl.title}`, 3);
-    if (!resume) setTimeout(() => this.game && this.game.toast(`Find all ${lvl.cheeseNeeded} cheese and escape!`, 3), 3100);
+    if (!resume) { const gm = this.game; setTimeout(() => this.game === gm && gm.toast(`Find all ${lvl.cheeseNeeded} cheese and escape!`, 3), 3100); }
   }
 
   togglePause() {
