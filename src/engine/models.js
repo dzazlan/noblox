@@ -77,10 +77,9 @@ export function makeMouse(color = '#5f8a4a') {
   for (const s of [-1, 1]) {
     const ear = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, 0.12, 20), fur); ear.rotation.x = Math.PI / 2; ear.position.set(s * 0.95, 0.95, -0.1); headG.add(ear);
     const inner = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 0.13, 20), pink); inner.rotation.x = Math.PI / 2; inner.position.set(s * 0.95, 0.95, -0.03); headG.add(inner);
-    // friendly cartoon eyes: white, big pupil, shiny highlight
-    const white = new THREE.Mesh(new THREE.SphereGeometry(0.34, 16, 12), std('#ffffff', { roughness: 0.3 })); white.scale.z = 0.6; white.position.set(s * 0.42, 0.28, 0.9); headG.add(white);
-    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.2, 14, 10), std('#1a1a1a', { roughness: 0.2 })); pupil.position.set(s * 0.42, 0.26, 1.08); headG.add(pupil);
-    const shine = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), new THREE.MeshBasicMaterial({ color: '#ffffff' })); shine.position.set(s * 0.42 + 0.07, 0.34, 1.25); headG.add(shine);
+    // small, glossy dot eyes (big eyes on a low-poly model look creepy)
+    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.15, 14, 10), std('#141414', { roughness: 0.15 })); pupil.position.set(s * 0.4, 0.28, 1.02); headG.add(pupil);
+    const shine = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6), new THREE.MeshBasicMaterial({ color: '#ffffff' })); shine.position.set(s * 0.4 + 0.05, 0.33, 1.15); headG.add(shine);
     const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 8), std('#ff9db0', { roughness: 0.9 })); cheek.scale.set(1, 0.6, 0.4); cheek.position.set(s * 0.72, -0.25, 0.85); headG.add(cheek);
     const glow = new THREE.Object3D(); g.userData['glow' + s] = glow;
     const tooth = box(0.16, 0.22, 0.06, std('#fffbe8')); tooth.position.set(s * 0.09, -0.6, 1.5); headG.add(tooth);
