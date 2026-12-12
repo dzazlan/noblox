@@ -145,6 +145,12 @@ class App {
     return el;
   }
   clearScreens() { this.ui.screens.innerHTML = ''; }
+  /** Two-tap confirm (dialogs like confirm() are blocked in some embeds). */
+  twoTap(btn, label, fn) {
+    if (btn.dataset.armed) return fn();
+    btn.dataset.armed = '1'; const old = btn.textContent; btn.textContent = label;
+    setTimeout(() => { if (btn.isConnected) { delete btn.dataset.armed; btn.textContent = old; } }, 3000);
+  }
 
   showHub() {
     this.ui.hud.classList.add('hidden');
@@ -256,12 +262,11 @@ class App {
     </div></div>`, {
       set: v => { const [k, val] = v.split('|'); S[k] = isNaN(+val) ? val : +val; this.saveProfile(); this.limitShown = false; this.showParents(); },
       back: () => this.showHub(),
-      reset: () => {
-        if (!confirm('Erase all Cheddar Chase progress and the secret reward?')) return;
+      reset: (v, b) => this.twoTap(b, 'Tap again to erase everything', () => {
         this.progress = structuredClone(DEFAULT_PROGRESS); this.saveProgress();
         for (const c of CHAPTERS) { this.runs[c.id] = null; remove('run:' + c.id); }
         this.profile.avatar.crown = false; this.saveProfile(); this.refreshHubAvatar(); this.showParents();
-      },
+      }),
     });
     $('#vol').addEventListener('input', e => { S.volume = +e.target.value; this.applySettings(); this.saveProfile(); });
     $('#sens').addEventListener('input', e => { S.sensitivity = +e.target.value; this.applySettings(); this.saveProfile(); });
@@ -309,7 +314,7 @@ class App {
     </div></div>`, {
       resume: () => this.togglePause(),
       unstuck: () => { g.respawn(); this.togglePause(); },
-      restart: () => { if (confirm('Start this chapter again from the beginning?')) this.startChapter(lvl.id, false); },
+      restart: (v, b) => this.twoTap(b, 'Tap again to restart', () => this.startChapter(lvl.id, false)),
       quit: () => this.quitGame(),
     });
   }
