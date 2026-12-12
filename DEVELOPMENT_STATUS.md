@@ -76,3 +76,12 @@ _Last updated: 12 Dec 2026_
 - [ ] Mini-map (optional, grown-ups toggle)
 - [ ] More Little Worlds games in the hub
 - [ ] Optional colour-blind friendly key shapes
+
+## Garden Grove — family multiplayer (2026-12-12)
+- `src/net/net.js`: private rooms by 4-digit code over PeerJS (WebRTC data channels). Host relays messages and gives out garden slots (max 4 players). Heartbeat every 4 s; anyone silent for 15 s is dropped. Explicit `bye` on leave and page close. `?net=local` switches to a BroadcastChannel transport for automated tests.
+- `src/garden/neighbor.js`: draws a neighbour's plot (fence, beds, name sign, plants and fruit growing from their snapshot, clock skew corrected) 64 units to the side per slot, plus their avatar with name tag and emote bubble.
+- Messages: `pose` (8/s), `garden` snapshot (on join and after every save, debounced), `emote`, `water` (owner applies the boost). No free-text chat exists anywhere.
+- Visitors can only water; harvesting, planting and digging only work in your own beds.
+- Pause menu has the Play together panel (name, host, join, player list, leave). Emote bar and room badge appear while connected.
+- Test: `tests/mptest.mjs` — 9 checks (host/join, side-by-side placement, seeing plants and walking, watering, emotes, no harvesting a neighbour's crops, leaving, wrong code).
+- Not available in the claude.ai artifact copy (sandbox blocks network); works on GitHub Pages.

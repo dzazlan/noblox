@@ -12,6 +12,7 @@
     "test:levels": "node scripts/check-levels.mjs"
   },
   "dependencies": {
+    "peerjs": "^1.5.4",
     "three": "^0.170.0"
   },
   "devDependencies": {

@@ -172,3 +172,12 @@ button[disabled] { opacity: .5; }
 #gquest small { display: block; font-size: 11px; opacity: .85; letter-spacing: .5px; }
 #gquest .qbar { height: 8px; background: rgba(255,255,255,.2); border-radius: 6px; overflow: hidden; margin: 5px 0 3px; }
 #gquest .qbar i { display: block; height: 100%; background: #ffd23f; transition: width .3s; }
+
+#gemotes { position: absolute; right: calc(96px + var(--safe-r)); top: calc(16px + var(--safe-t)); display: flex; gap: 6px; }
+#gemotes .tbtn { position: static; width: 46px; height: 46px; border-radius: 12px; font-size: 24px; }
+#gnet { position: absolute; left: calc(14px + var(--safe-l)); top: calc(170px + var(--safe-t)); background: rgba(48,209,88,.85); color: #032; font-weight: 800; padding: 4px 10px; border-radius: 10px; font-size: 13px; pointer-events: none !important; }
+.mp-in { font: inherit; font-size: 18px; padding: 10px 12px; border-radius: 12px; border: 2px solid rgba(255,255,255,.3); background: rgba(255,255,255,.1); color: #fff; min-width: 0; flex: 1 1 140px; user-select: text; -webkit-user-select: text; }
+.mp-in.code { flex: 0 0 110px; text-align: center; letter-spacing: 4px; font-weight: 800; }
+.mp-code { font-size: 22px; }
+.mp-code b { font-size: 40px; letter-spacing: 6px; color: #ffd23f; }
+.mp-err { color: #ffb4b4; font-weight: 700; }

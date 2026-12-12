@@ -8,6 +8,7 @@ import { CHAPTERS, getChapter } from './game/levels.js';
 import { newState } from './game/rules.js';
 import { Game } from './game/game.js';
 import { GardenGame, newGardenState } from './garden/garden.js';
+import { Net, cleanName } from './net/net.js';
 import { CROPS, RARITY, GEAR, PETS, BED_PRICES, START as GSTART, MAX_BEDS, crop as cropOf, fruitValue, fruitLabel } from './garden/data.js';
 import { load, save, remove, DEFAULT_PROFILE, DEFAULT_PROGRESS, unpackState } from './save.js';
 import { icon } from './ui/icons.js';
@@ -37,6 +38,8 @@ class App {
     this.ui.use.querySelector('i').innerHTML = icon('hand');
     this.input = new Input(this.canvas, this.ui);
     this.sound = new Sound();
+    this.net = new Net();
+    this.net.on((ev, d) => { if (ev === 'status' && d.detail) this.lastNetError = d.detail; });
     const unlock = () => this.sound.unlock();
     addEventListener('touchstart', unlock, { passive: true }); addEventListener('mousedown', unlock); addEventListener('keydown', unlock);
 
@@ -62,7 +65,7 @@ class App {
       this.saveProgress();
       if (this.game && !this.game.finished) { this.game.persist(); if (!this.game.paused) this.togglePause(); }
     });
-    addEventListener('pagehide', () => { this.saveProgress(); if (this.game && !this.game.finished) this.game.persist(); });
+    addEventListener('pagehide', () => { this.saveProgress(); if (this.game && !this.game.finished) this.game.persist(); this.net.leave(true); });
 
     this.clock = new THREE.Clock();
     this.renderer.setAnimationLoop(() => this.frame());
@@ -309,7 +312,7 @@ class App {
     if (g.paused) {
       if (document.exitPointerLock) document.exitPointerLock();
       if (g.kind === 'garden') this.showGardenPause(); else this.showPause();
-    } else { this.clearScreens(); this.input.reset(); }
+    } else { this.gardenPauseOpen = false; this.clearScreens(); this.input.reset(); }
   }
 
   showPause() {
@@ -350,11 +353,24 @@ class App {
   }
 
   showGardenPause() {
-    const g = this.game, st = g.state;
+    const g = this.game, st = g.state, net = this.net;
+    this.gardenPauseOpen = true;
+    const nm = esc(this.profile.name && this.profile.name !== 'Player' ? this.profile.name : '');
+    const players = net.roster.map(r => `<li><b>${r.slot + 1}</b>${esc(r.name)}${r.id === net.myId ? ' (you)' : ''}${r.slot === 0 ? ' 🏠 host' : ''}</li>`).join('');
+    const mp = `<div class="field"><label>👨‍👩‍👧 Play together (family only)</label>
+      ${net.online ? `<div class="mp-code">Room code: <b>${net.code}</b></div><p class="note">${net.role === 'host' ? 'Tell your family this number. They open Garden Grove → ⏸ → Join and type it in.' : 'You are in the room. Your gardens are side by side!'}</p><ul class="obj">${players}</ul><button class="btn warn small" data-a="leave">Leave room</button>`
+      : net.status === 'starting' || net.status === 'joining' ? `<p>Connecting… ⏳</p><button class="btn alt small" data-a="leave">Cancel</button>`
+      : `${net.status === 'error' ? `<p class="mp-err">⚠️ ${esc(this.lastNetError || 'Could not connect.')}</p>` : ''}
+        <div class="row"><input id="mpname" class="mp-in" maxlength="14" placeholder="Your name" value="${nm}"></div>
+        <div class="row" style="margin-top:8px"><button class="btn" data-a="host">🏠 Host a room</button>
+        <input id="mpcode" class="mp-in code" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="Code"><button class="btn yellow" data-a="join">Join</button></div>
+        <p class="note">Only people with your code can join. No chat — just waves and emotes. Up to 4 gardens side by side.</p>`}
+    </div>`;
     const pets = st.pets.length ? `<div class="field"><label>Your pets</label><div class="seg">${st.pets.map(id => { const p = PETS.find(q => q.id === id); return `<button class="${st.pet === id ? 'on' : ''}" data-a="pet" data-v="${id}">${p.name}</button>`; }).join('')}</div><p class="note">${PETS.find(q => q.id === st.pet)?.desc || ''}</p></div>` : '';
     this.screen(`<div class="screen dim fadein"><div class="panel">
       <h2>⏸ Garden Grove</h2>
       <p>🪙 ${st.coins.toLocaleString()} · 🌱 ${st.plants.length} plants · 🧺 ${st.inventory.length} in your basket · ⭐ ${st.stats.harvested} harvested</p>
+      ${mp}
       ${pets}
       <div class="field"><label>How to play</label><ul class="obj">
         <li><b>1</b>Buy seeds at the 🌱 SEEDS stall (new stock every 5 minutes)</li>
@@ -366,14 +382,23 @@ class App {
       </ul></div>
       <div class="row"><button class="btn" data-a="resume">▶ Resume</button><button class="btn alt small" data-a="quit">🏠 Save & quit</button></div>
     </div></div>`, {
-      resume: () => this.togglePause(),
-      quit: () => this.quitGame(),
+      resume: () => { this.gardenPauseOpen = false; this.togglePause(); },
+      quit: () => { this.gardenPauseOpen = false; this.net.leave(); this.quitGame(); },
       pet: id => { g.equipPet(id); this.showGardenPause(); },
+      host: () => { this.saveName(); this.net.host(this.netMe()); this.showGardenPause(); },
+      join: () => {
+        const code = (document.getElementById('mpcode')?.value || '').trim();
+        if (!/^\d{4}$/.test(code)) { g.toast('Type the 4-digit room code'); return; }
+        this.saveName(); this.net.join(code, this.netMe()); this.showGardenPause();
+      },
+      leave: () => { this.net.leave(); this.showGardenPause(); },
     });
   }
+  saveName() { const v = document.getElementById('mpname')?.value; if (v !== undefined) { this.profile.name = cleanName(v); this.saveProfile(); } }
+  netMe() { return { name: cleanName(this.profile.name), avatar: this.profile.avatar }; }
 
   openGardenPanel(g, which) {
-    g.paused = true; g.shopOpen = which;
+    g.paused = true; g.shopOpen = which; this.gardenPauseOpen = false;
     if (document.exitPointerLock) document.exitPointerLock();
     const close = () => { g.shopOpen = null; this.clearScreens(); g.paused = false; this.input.reset(); g.hudSig = null; };
     const st = g.state;

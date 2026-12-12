@@ -95,3 +95,11 @@ src/engine/*           textures, models, input, audio
 src/save.js            IndexedDB saves
 scripts/check-levels.mjs
 ```
+
+### 👨‍👩‍👧 Play together (Garden Grove)
+Family-only multiplayer, so you can be each other's neighbours:
+1. One person opens Garden Grove → ⏸ → types a name → **🏠 Host a room**. A 4-digit code appears.
+2. The other opens Garden Grove on their own device → ⏸ → types the code → **Join**.
+3. Your gardens sit side by side (up to 4). Walk over and visit, water each other's plants with the watering can (the owner gets a boost and a "💧 watered your…" message), and send waves with the emote buttons 👋 ❤️ 👍 😂 🌱.
+
+Safety: there is no chat and no public list of rooms. Only someone who knows the code can join, and the room disappears when the host leaves. Visitors can't harvest or dig up your plants. Connections are peer-to-peer (WebRTC) using the free PeerJS cloud only to introduce the two devices; game data goes directly between them. Both devices need internet.

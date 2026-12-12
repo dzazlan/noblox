@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import * as M from '../engine/models.js';
 import * as G from './models.js';
+import { Neighbour, PLOT_GAP, nameTag } from './neighbor.js';
 import { CROPS, crop, RARITY, WEATHER, GEAR, PETS, BED_PRICES, VARIANTS, MUTATIONS, fruitValue, rollFruit, addMutation, fruitLabel, START, QUESTS, MAX_BEDS } from './data.js';
 
 const CELL = 2, COLS = 8, ROWS = 5;
@@ -21,6 +22,7 @@ function seeded(seed) { let s = seed % 2147483647; if (s <= 0) s += 2147483646; 
 
 export class GardenGame {
   constructor(app, state) {
+    this.net = app.net; this.neighbours = new Map(); this.poseT = 0;
     this.kind = 'garden';
     this.app = app; this.input = app.input; this.ui = app.ui; this.sound = app.sound;
     this.state = state;
@@ -51,7 +53,77 @@ export class GardenGame {
     this.applyWeatherLook();
     this.refreshPlants(true);
     this.refreshPet();
+    // family multiplayer
+    this.unsub = this.net.on((ev, d) => this.onNet(ev, d));
+    if (this.net.online) { this.onNet('roster', this.net.roster); }
     window.__garden = this;
+  }
+
+  // ---------------------------------------------------------------- multiplayer
+  offsetFor(slot) { return (slot - this.net.mySlot()) * PLOT_GAP; }
+  onNet(ev, d) {
+    if (ev === 'roster') {
+      const ids = new Set();
+      for (const r of d) {
+        if (r.id === this.net.myId) continue;
+        ids.add(r.id);
+        const off = this.offsetFor(r.slot);
+        let nb = this.neighbours.get(r.id);
+        if (nb && nb.ox !== off) { nb.dispose(); this.neighbours.delete(r.id); nb = null; }
+        if (!nb) { nb = new Neighbour(this.scene, r, off); this.neighbours.set(r.id, nb); this.toast(`🏡 ${r.name} is your neighbour now! Their garden is ${off > 0 ? 'to the right' : 'to the left'} →`, 4); }
+      }
+      for (const [id, nb] of this.neighbours) if (!ids.has(id)) { nb.dispose(); this.neighbours.delete(id); this.toast(`${nb.info.name} went home.`); }
+      if (ids.size) { this.sendGarden(true); this.sendPose(); }
+      this.renderNetHud();
+    } else if (ev === 'msg') {
+      const nb = this.neighbours.get(d.from);
+      if (d.t === 'pose' && nb) nb.setPose(d);
+      else if (d.t === 'garden' && nb) nb.setGarden(d);
+      else if (d.t === 'emote' && nb) { nb.emote(d.e); this.sound.beep(); }
+      else if (d.t === 'water') {
+        const pl = this.plantAt(d.b, d.c); if (!pl) return;
+        const c = crop(pl.crop);
+        pl.boost = (pl.boost || 0) + Math.max(8, c.grow * 0.06);
+        if (pl.fruits) for (const f of pl.fruits) f.boost = (f.boost || 0) + Math.max(5, (c.regrow || 30) * 0.08);
+        this.splash(this.cellCenter(pl.bed, pl.cell));
+        this.toast(`💧 ${nb ? nb.info.name : 'Your neighbour'} watered your ${c.name}!`, 3); this.persist();
+      }
+    } else if (ev === 'status') {
+      if (d.status === 'error' || d.detail) this.toast(d.detail || 'Connection problem', 3.5);
+      this.renderNetHud();
+      if (this.paused && this.app.gardenPauseOpen) this.app.showGardenPause();
+    } else if (ev === 'closed') this.renderNetHud();
+  }
+  snapshot() {
+    return { t: 'garden', now: now(), beds: this.state.beds, plants: this.state.plants.map(p => ({ b: p.bed, c: p.cell, k: p.crop, t: p.plantedAt, bo: p.boost || 0, f: p.fruit, fr: p.fruits })) };
+  }
+  sendGarden(force) {
+    if (!this.net.online || !this.neighbours.size) return;
+    clearTimeout(this.gardenSendT);
+    const go = () => this.net.send(this.snapshot());
+    if (force) go(); else this.gardenSendT = setTimeout(go, 800);
+  }
+  sendPose() {
+    const p = this.player;
+    this.net.send({ t: 'pose', x: +p.pos.x.toFixed(2), y: +p.pos.y.toFixed(2), z: +p.pos.z.toFixed(2), yaw: +p.yaw.toFixed(2), s: +Math.hypot(p.vel.x, p.vel.z).toFixed(1) });
+  }
+  emote(e) {
+    if (!this.net.online) return;
+    this.net.send({ t: 'emote', e });
+    if (this.myBubble) this.avatar.remove(this.myBubble);
+    this.myBubble = nameTag(e); this.myBubble.scale.set(3, 0.75, 1); this.myBubble.position.y = 4.4; this.avatar.add(this.myBubble);
+    clearTimeout(this.myBubbleT); this.myBubbleT = setTimeout(() => { this.avatar.remove(this.myBubble); this.myBubble = null; }, 3000);
+  }
+  neighbourAt(pos) {
+    for (const [id, nb] of this.neighbours) { const tc = nb.cellAt(pos); if (tc) return { id, nb, tc }; }
+    return null;
+  }
+  renderNetHud() {
+    if (!this.ui.emotes) return;
+    const on = this.net.online && this.neighbours.size > 0;
+    this.ui.emotes.style.display = on ? '' : 'none';
+    this.ui.netBadge.style.display = this.net.online ? '' : 'none';
+    this.ui.netBadge.textContent = this.net.online ? `👨‍👩‍👧 ${this.neighbours.size + 1} · room ${this.net.code}` : '';
   }
 
   // ---------------------------------------------------------------- world
@@ -313,6 +385,17 @@ export class GardenGame {
       if (this.plantAt(tc.bed, tc.cell)) return { label: 'Something is already growing here', can: false };
       return { label: `Plant ${crop(item.id).name}`, go: () => this.plant(item.id, tc) };
     }
+    if (item.id === 'can' && !tc) {
+      const p = this.player.pos, ahead = new THREE.Vector3(p.x + Math.sin(this.player.yaw) * 1.1, 0, p.z + Math.cos(this.player.yaw) * 1.1);
+      const hit = this.neighbourAt(ahead) || this.neighbourAt(p);
+      const np = hit && hit.nb.plantAt(hit.tc.bed, hit.tc.cell);
+      if (np) return { label: `Water ${hit.nb.info.name}'s ${crop(np.k).name}`, go: () => {
+        const st = this.state; st.gear.can--; if (!st.gear.can) delete st.gear.can;
+        this.net.send({ t: 'water', to: hit.id, b: hit.tc.bed, c: hit.tc.cell });
+        this.sound.fizz(); this.splash(hit.nb.cellCenter(hit.tc.bed, hit.tc.cell)); this.questProgress('water');
+        this.toast(`💧 You watered ${hit.nb.info.name}'s ${crop(np.k).name}!`); this.hudSig = null; this.persist();
+      } };
+    }
     if (item.id === 'can') {
       const pl = tc && this.plantAt(tc.bed, tc.cell);
       return pl ? { label: `Water the ${crop(pl.crop).name}`, go: () => this.water(pl) } : null;
@@ -423,6 +506,7 @@ export class GardenGame {
     st.sprinklers = st.sprinklers.filter(s => s.until > now());
     this.refreshPlants();
     this.refreshExtras();
+    for (const nb of this.neighbours.values()) nb.refresh(this.time);
   }
   hatch(e) {
     const st = this.state;
@@ -616,6 +700,10 @@ export class GardenGame {
     this.updateCamera();
     this.updateFx(dt);
     this.updateFun(dt);
+    if (this.net.online && this.neighbours.size) {
+      this.poseT -= dt; if (this.poseT <= 0) { this.poseT = 0.12; this.sendPose(); }
+      for (const nb of this.neighbours.values()) nb.update(dt);
+    }
     this.renderHud();
   }
 
@@ -634,7 +722,9 @@ export class GardenGame {
     p.vel.y -= 40 * dt;
     const nx = p.pos.x + p.vel.x * dt, nz = p.pos.z + p.vel.z * dt;
     const blocked = (x, z) => this.stalls.some(s => x > s.box.minX - R && x < s.box.maxX + R && z > s.box.minZ - R && z < s.box.maxZ + R);
-    if (!blocked(nx, p.pos.z)) p.pos.x = THREE.MathUtils.clamp(nx, -70, 70);
+    let lo = -70, hi = 70;
+    for (const nb of this.neighbours.values()) { lo = Math.min(lo, nb.ox - 40); hi = Math.max(hi, nb.ox + 40); }
+    if (!blocked(nx, p.pos.z)) p.pos.x = THREE.MathUtils.clamp(nx, lo, hi);
     if (!blocked(p.pos.x, nz)) p.pos.z = THREE.MathUtils.clamp(nz, -70, 70);
     const floor = this.cellAt(p.pos) ? 0.2 : 0;
     p.pos.y += p.vel.y * dt;
@@ -697,6 +787,12 @@ export class GardenGame {
     this.ui.hotbar = hud.querySelector('#hotbar') || hud.appendChild(Object.assign(document.createElement('div'), { id: 'hotbar' }));
     this.ui.quest = hud.querySelector('#gquest') || hud.appendChild(Object.assign(document.createElement('div'), { id: 'gquest' }));
     this.ui.quest.style.display = '';
+    this.ui.emotes = hud.querySelector('#gemotes') || hud.appendChild(Object.assign(document.createElement('div'), { id: 'gemotes' }));
+    this.ui.emotes.innerHTML = ['👋', '❤️', '👍', '😂', '🌱'].map(e => `<button class="tbtn em" data-e="${e}">${e}</button>`).join('');
+    this.ui.emotes.onclick = e => { const b = e.target.closest('[data-e]'); if (b) this.emote(b.dataset.e); };
+    this.ui.emotes.ontouchstart = e => e.stopPropagation();
+    this.ui.netBadge = hud.querySelector('#gnet') || hud.appendChild(Object.assign(document.createElement('div'), { id: 'gnet' }));
+    this.renderNetHud();
     this.ui.bag = hud.querySelector('#gbag') || hud.appendChild(Object.assign(document.createElement('button'), { id: 'gbag', className: 'tbtn' }));
     this.ui.weather.style.display = this.ui.hotbar.style.display = this.ui.bag.style.display = '';
     const stop = e => { e.stopPropagation(); };
@@ -731,13 +827,16 @@ export class GardenGame {
     clearTimeout(this.toastTimer); this.toastTimer = setTimeout(() => t.classList.remove('show'), secs * 1000);
   }
 
-  persist() { this.state.lastSeen = now(); this.app.saveGarden(this.state); }
+  persist() { this.state.lastSeen = now(); this.app.saveGarden(this.state); this.sendGarden(); }
   resize() { this.camera.aspect = innerWidth / innerHeight; this.camera.updateProjectionMatrix(); }
   dispose() {
     this.persist();
     removeEventListener('keydown', this.keyHandler);
     this.ui.hud.classList.remove('garden');
-    for (const el of [this.ui.weather, this.ui.hotbar, this.ui.bag, this.ui.quest]) if (el) el.style.display = 'none';
+    for (const el of [this.ui.weather, this.ui.hotbar, this.ui.bag, this.ui.quest, this.ui.emotes, this.ui.netBadge]) if (el) el.style.display = 'none';
+    this.unsub && this.unsub();
+    for (const nb of this.neighbours.values()) nb.dispose();
+    this.neighbours.clear();
     clearTimeout(this.toastTimer);
     window.__garden = null;
   }
