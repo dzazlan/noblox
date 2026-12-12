@@ -63,51 +63,43 @@ export function animateAvatar(g, speed01, grounded, dt) {
 }
 
 // ------------------------------------------------------------------ giant mouse
+// Deliberately simple: plain low-poly shapes, no extra face details.
 export function makeMouse(color = '#5f8a4a') {
   const g = new THREE.Group();
-  const base = new THREE.Color(color).lerp(new THREE.Color('#ffffff'), 0.28);
-  const fur = std(base, { roughness: 0.9, emissive: base.clone().multiplyScalar(0.22) });
-  const belly = std(new THREE.Color(color).lerp(new THREE.Color('#fff6dc'), 0.6), { roughness: 0.95, emissive: '#2a2a20' });
-  const pink = std('#ffb3c1', { roughness: 0.8, emissive: '#3a1a20' });
-  const body = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 16), fur); body.scale.set(1.7, 1.9, 1.6); body.position.y = 2.0; body.castShadow = true; g.add(body);
-  const bel = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), belly); bel.scale.set(1.2, 1.4, 0.8); bel.position.set(0, 1.8, 0.95); g.add(bel);
-  const headG = new THREE.Group(); headG.position.set(0, 4.1, 0.6); g.add(headG);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 18), fur); head.scale.set(1.2, 1.1, 1.05); head.castShadow = true; headG.add(head);
-  const snout = new THREE.Mesh(new THREE.SphereGeometry(0.6, 18, 14), fur); snout.scale.set(1, 0.8, 0.9); snout.position.set(0, -0.3, 0.95); headG.add(snout);
-  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.2, 14, 10), std('#ff6b7a', { emissive: '#4a1018' })); nose.position.set(0, -0.2, 1.5); headG.add(nose);
+  const flat = (c, extra = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.85, flatShading: true, ...extra });
+  const base = new THREE.Color(color).lerp(new THREE.Color('#ffffff'), 0.2);
+  const fur = flat(base, { emissive: base.clone().multiplyScalar(0.15) });
+  const pink = flat('#f0a0aa', { emissive: '#2a1014' });
+  // body: one big egg shape, leaning back slightly (sitting)
+  const body = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 1), fur);
+  body.scale.set(1.6, 1.9, 1.8); body.position.set(0, 1.9, -0.3); body.castShadow = true; g.add(body);
+  // head
+  const headG = new THREE.Group(); headG.position.set(0, 3.5, 1.1); g.add(headG);
+  const head = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 1), fur); head.scale.set(0.95, 0.85, 1.25); head.castShadow = true; headG.add(head);
+  const nose = new THREE.Mesh(new THREE.IcosahedronGeometry(0.22, 1), flat('#e23b3b', { emissive: '#3a0808' })); nose.position.set(0, -0.15, 1.28); headG.add(nose);
   for (const s of [-1, 1]) {
-    const ear = new THREE.Mesh(new THREE.SphereGeometry(0.85, 20, 14), fur); ear.scale.z = 0.25; ear.position.set(s * 1.0, 1.0, -0.15); headG.add(ear);
-    const inner = new THREE.Mesh(new THREE.SphereGeometry(0.62, 20, 14), pink); inner.scale.z = 0.2; inner.position.set(s * 1.0, 1.0, -0.02); headG.add(inner);
-    // small, glossy dot eyes (big eyes on a low-poly model look creepy)
-    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.15, 14, 10), std('#141414', { roughness: 0.15 })); pupil.position.set(s * 0.4, 0.22, 0.98); headG.add(pupil);
-    const shine = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6), new THREE.MeshBasicMaterial({ color: '#ffffff' })); shine.position.set(s * 0.4 + 0.05, 0.27, 1.11); headG.add(shine);
-    const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 8), std('#ff9db0', { roughness: 0.9 })); cheek.scale.set(1, 0.6, 0.4); cheek.position.set(s * 0.72, -0.25, 0.75); headG.add(cheek);
-    const glow = new THREE.Object3D(); g.userData['glow' + s] = glow;
-    for (let w = 0; w < 3; w++) {
-      if (w === 1) continue;
-      const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.8), new THREE.MeshBasicMaterial({ color: '#f4f4f4' })); wh.rotation.z = Math.PI / 2 + (w - 1) * 0.15 * s; wh.position.set(s * 0.75, -0.25 - w * 0.06, 1.2); headG.add(wh);
-    }
+    const ear = new THREE.Mesh(new THREE.IcosahedronGeometry(0.5, 1), pink); ear.scale.set(1, 1.1, 0.3); ear.position.set(s * 0.6, 0.85, -0.25); ear.rotation.z = -s * 0.3; headG.add(ear);
+    const eye = new THREE.Mesh(new THREE.IcosahedronGeometry(0.13, 1), flat('#111111', { roughness: 0.3 })); eye.position.set(s * 0.4, 0.25, 0.92); headG.add(eye);
   }
-  const smile = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.04, 6, 16, Math.PI), std('#3a1a1a'));
-  smile.rotation.z = Math.PI; smile.scale.setScalar(0.8); smile.position.set(0, -0.45, 1.33); headG.add(smile);
-  // "!" bubble shown while it chases
+  // little front paws and feet
+  const feet = [];
+  for (const s of [-1, 1]) {
+    const paw = new THREE.Mesh(new THREE.IcosahedronGeometry(0.28, 0), pink); paw.scale.set(0.8, 1.4, 0.8); paw.position.set(s * 0.55, 1.7, 1.35); g.add(paw);
+  }
+  for (const [x, z] of [[-0.75, 0.9], [0.75, 0.9], [-0.9, -1.2], [0.9, -1.2]]) {
+    const f = new THREE.Mesh(new THREE.IcosahedronGeometry(0.4, 0), pink); f.scale.set(1, 0.5, 1.4); f.position.set(x, 0.22, z); f.castShadow = true; g.add(f); feet.push(f);
+  }
+  // tail curving up behind
+  const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 0.6, -2.0), new THREE.Vector3(0, 0.6, -3.0), new THREE.Vector3(0, 1.8, -3.6), new THREE.Vector3(0, 3.8, -3.7)]);
+  const tail = new THREE.Mesh(new THREE.TubeGeometry(curve, 16, 0.12, 5), pink); g.add(tail);
+  // "!" bubble shown while it chases (gameplay hint)
   const bang = new THREE.Group();
-  const bubble = new THREE.Mesh(new THREE.SphereGeometry(0.55, 16, 12), new THREE.MeshBasicMaterial({ color: '#ffffff' })); bang.add(bubble);
+  bang.add(new THREE.Mesh(new THREE.SphereGeometry(0.55, 12, 10), new THREE.MeshBasicMaterial({ color: '#ffffff' })));
   const bar = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.45, 0.14), new THREE.MeshBasicMaterial({ color: '#ff8a00' })); bar.position.set(0, 0.08, 0.5); bang.add(bar);
   const dot = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.14), new THREE.MeshBasicMaterial({ color: '#ff8a00' })); dot.position.set(0, -0.28, 0.5); bang.add(dot);
-  bang.position.set(0, 2.1, 0); bang.visible = false; headG.add(bang);
-  g.userData.bang = bang;
-  const feet = [];
-  for (const [x, z] of [[-0.9, 0.9], [0.9, 0.9], [-1.0, -0.6], [1.0, -0.6]]) {
-    const f = new THREE.Mesh(new THREE.SphereGeometry(0.45, 10, 8), pink); f.scale.set(1, 0.6, 1.4); f.position.set(x, 0.25, z); f.castShadow = true; g.add(f); feet.push(f);
-  }
-  for (const s of [-1, 1]) {
-    const arm = new THREE.Mesh(new THREE.SphereGeometry(0.35, 10, 8), pink); arm.scale.set(1, 1.6, 1); arm.position.set(s * 0.7, 2.6, 1.5); g.add(arm);
-  }
-  const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 0.6, -1.4), new THREE.Vector3(0, 0.3, -2.6), new THREE.Vector3(0.6, 0.5, -3.6), new THREE.Vector3(1.2, 1.4, -4.2)]);
-  const tail = new THREE.Mesh(new THREE.TubeGeometry(curve, 20, 0.14, 6), pink); g.add(tail);
-  g.userData.head = headG; g.userData.feet = feet; g.userData.body = body; g.userData.tail = tail;
-  g.scale.setScalar(0.95);
+  bang.position.set(0, 2.0, 0); bang.visible = false; headG.add(bang);
+  g.userData = { head: headG, feet, body, tail, bang };
+  g.scale.setScalar(1.05);
   return g;
 }
 
