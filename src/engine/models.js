@@ -65,30 +65,31 @@ export function animateAvatar(g, speed01, grounded, dt) {
 // ------------------------------------------------------------------ giant mouse
 export function makeMouse(color = '#5f8a4a') {
   const g = new THREE.Group();
-  const fur = std(color, { roughness: 0.95 });
-  const belly = std(new THREE.Color(color).lerp(new THREE.Color('#ffffff'), 0.25), { roughness: 0.95 });
-  const pink = std('#e7909a', { roughness: 0.8 });
+  const base = new THREE.Color(color).lerp(new THREE.Color('#ffffff'), 0.28);
+  const fur = std(base, { roughness: 0.9, emissive: base.clone().multiplyScalar(0.22) });
+  const belly = std(new THREE.Color(color).lerp(new THREE.Color('#fff6dc'), 0.6), { roughness: 0.95, emissive: '#2a2a20' });
+  const pink = std('#ffb3c1', { roughness: 0.8, emissive: '#3a1a20' });
   const body = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 16), fur); body.scale.set(1.7, 1.9, 1.6); body.position.y = 2.0; body.castShadow = true; g.add(body);
   const bel = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), belly); bel.scale.set(1.2, 1.4, 0.8); bel.position.set(0, 1.8, 0.95); g.add(bel);
   const headG = new THREE.Group(); headG.position.set(0, 4.1, 0.6); g.add(headG);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 16), fur); head.scale.set(1.15, 1.0, 1.2); head.castShadow = true; headG.add(head);
-  const snout = new THREE.Mesh(new THREE.ConeGeometry(0.62, 1.3, 16), fur); snout.rotation.x = Math.PI / 2; snout.position.set(0, -0.25, 1.35); headG.add(snout);
-  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 10), std('#d8262b', { emissive: '#400000' })); nose.position.set(0, -0.25, 2.0); headG.add(nose);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 18), fur); head.scale.set(1.2, 1.1, 1.05); head.castShadow = true; headG.add(head);
+  const snout = new THREE.Mesh(new THREE.SphereGeometry(0.6, 18, 14), fur); snout.scale.set(1, 0.8, 0.9); snout.position.set(0, -0.3, 0.95); headG.add(snout);
+  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.2, 14, 10), std('#ff6b7a', { emissive: '#4a1018' })); nose.position.set(0, -0.2, 1.5); headG.add(nose);
   for (const s of [-1, 1]) {
-    const ear = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, 0.12, 20), fur); ear.rotation.x = Math.PI / 2; ear.position.set(s * 0.95, 0.95, -0.1); headG.add(ear);
-    const inner = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 0.13, 20), pink); inner.rotation.x = Math.PI / 2; inner.position.set(s * 0.95, 0.95, -0.03); headG.add(inner);
+    const ear = new THREE.Mesh(new THREE.SphereGeometry(0.85, 20, 14), fur); ear.scale.z = 0.25; ear.position.set(s * 1.0, 1.0, -0.15); headG.add(ear);
+    const inner = new THREE.Mesh(new THREE.SphereGeometry(0.62, 20, 14), pink); inner.scale.z = 0.2; inner.position.set(s * 1.0, 1.0, -0.02); headG.add(inner);
     // small, glossy dot eyes (big eyes on a low-poly model look creepy)
-    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.15, 14, 10), std('#141414', { roughness: 0.15 })); pupil.position.set(s * 0.4, 0.28, 1.02); headG.add(pupil);
-    const shine = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6), new THREE.MeshBasicMaterial({ color: '#ffffff' })); shine.position.set(s * 0.4 + 0.05, 0.33, 1.15); headG.add(shine);
-    const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 8), std('#ff9db0', { roughness: 0.9 })); cheek.scale.set(1, 0.6, 0.4); cheek.position.set(s * 0.72, -0.25, 0.85); headG.add(cheek);
+    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.15, 14, 10), std('#141414', { roughness: 0.15 })); pupil.position.set(s * 0.4, 0.22, 0.98); headG.add(pupil);
+    const shine = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6), new THREE.MeshBasicMaterial({ color: '#ffffff' })); shine.position.set(s * 0.4 + 0.05, 0.27, 1.11); headG.add(shine);
+    const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 8), std('#ff9db0', { roughness: 0.9 })); cheek.scale.set(1, 0.6, 0.4); cheek.position.set(s * 0.72, -0.25, 0.75); headG.add(cheek);
     const glow = new THREE.Object3D(); g.userData['glow' + s] = glow;
-    const tooth = box(0.16, 0.22, 0.06, std('#fffbe8')); tooth.position.set(s * 0.09, -0.6, 1.5); headG.add(tooth);
     for (let w = 0; w < 3; w++) {
-      const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 1.4), std('#222')); wh.rotation.z = Math.PI / 2 + (w - 1) * 0.18 * s; wh.position.set(s * 0.8, -0.25 - w * 0.08, 1.6); headG.add(wh);
+      if (w === 1) continue;
+      const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.8), new THREE.MeshBasicMaterial({ color: '#f4f4f4' })); wh.rotation.z = Math.PI / 2 + (w - 1) * 0.15 * s; wh.position.set(s * 0.75, -0.25 - w * 0.06, 1.2); headG.add(wh);
     }
   }
   const smile = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.04, 6, 16, Math.PI), std('#3a1a1a'));
-  smile.rotation.z = Math.PI; smile.position.set(0, -0.42, 1.58); headG.add(smile);
+  smile.rotation.z = Math.PI; smile.scale.setScalar(0.8); smile.position.set(0, -0.45, 1.33); headG.add(smile);
   // "!" bubble shown while it chases
   const bang = new THREE.Group();
   const bubble = new THREE.Mesh(new THREE.SphereGeometry(0.55, 16, 12), new THREE.MeshBasicMaterial({ color: '#ffffff' })); bang.add(bubble);
