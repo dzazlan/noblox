@@ -255,3 +255,4 @@ button[disabled] { opacity: .5; }
 #storm .sbtn.ctl.words.on { background: #c8f0ff; }
 #storm .sbtn.band small { bottom: -22px; }
 #storm .sbtn.ctl.stormc.on { background: #c8d0e8; }
+#storm .sbot { position: absolute; left: calc(30px + var(--safe-l)); bottom: calc(40px + var(--safe-b)); display: flex; gap: 22px; }

@@ -1,7 +1,7 @@
 // Storm Maker – a toddler sandbox for getting comfortable with thunder.
 // Rub a cloud → it fills with sparkles → the cloud glows and flashes from the inside (or, far out
 // over the sea, a distant bolt drops into the water) → the air puffs → sound rings roll across glowing
-// stepping stones → when they reach the cosy house the windows just hum, and the avatar sips cocoa or
+// stepping stones → when they reach the cosy house the avatar sips cocoa or
 // pets the cat. Simple captions explain each step; the child controls speed, loudness and when it flashes.
 import * as THREE from 'three';
 
@@ -27,7 +27,7 @@ export class StormGame {
     this.clouds = []; this.bolts = []; this.puffs = []; this.waves = []; this.drops = []; this.flowers = [];
     this.flash = 0; this.hum = 0; this.meter = 0; this.muffs = false; this.rainbow = 0; this.clear = false;
     this.reaction = null; this.reactT = 0; this.reactCycle = 0; this.catPet = 0;
-    this.strikes = 0;
+    this.strikes = 0; this.vapor = [];
     this.mode = 'storm';
     this.slow = false; this.loud = 1; this.words = true;
     this.capQ = []; this.capT = 0; this.chip = -1;
@@ -40,7 +40,7 @@ export class StormGame {
     this.stormCloud = null;
     for (let i = 0; i < 6; i++) this.flowers.push({ x: rnd(0.46, 0.66), grow: 0.15, hue: ['#ff6b8a', '#ffd23f', '#b48aff', '#ff9a3c'][i % 4] });
     this.sound.unlock();
-    this.caption('Hi! This is your sky. ☁️ Most clouds just float by and bring rain. Rub a cloud for rain, or tap it to make a shape!', -1);
+    this.caption('Hi! This is your sky. ☁️ Most clouds just float by. Move a cloud over the sea to fill it with water, or tap it to make a shape!', -1);
     window.__storm = this;
   }
 
@@ -51,6 +51,10 @@ export class StormGame {
       <button class="sbtn home" aria-label="Home"><i></i>🏠</button>
       <button class="sbtn muffs" aria-label="Earmuffs">🎧</button>
       <button class="sbtn rainbow">🌈</button>
+      <div class="sbot">
+        <button class="sbtn ctl clearc">☁️<small>Remove clouds</small></button>
+        <button class="sbtn ctl reset">🔄<small>Start over</small></button>
+      </div>
       <button class="sbtn band" aria-label="Beat mode">🥁<small>Beat</small></button>
       <div class="scap"><div class="chips">
         <span>✨<small>Sparkles</small></span><span>⚡<small>Flash</small></span><span>💨<small>Air puff</small></span><span>〰️<small>Sound travels</small></span><span>🏠<small>Reaches home</small></span>
@@ -78,6 +82,8 @@ export class StormGame {
       const b = el.querySelector('.loud'); b.innerHTML = `${L[i][1]}<small>${L[i][2]}</small>`;
       this.caption(['Soft thunder. You chose quiet.', 'Medium thunder.', 'Big thunder! You chose loud. You can change it any time.'][i], -1, true); });
     tap('.stormc', () => this.toggleStormCloud());
+    tap('.clearc', () => this.removeClouds());
+    tap('.reset', () => this.startOver());
     tap('.words', () => { this.words = !this.words; el.querySelector('.words').classList.toggle('on', this.words); el.querySelector('.scap').classList.toggle('hide', !this.words); });
     el.querySelector('.band').addEventListener('pointerdown', e => { e.preventDefault(); this.setMode(this.mode === 'band' ? 'storm' : 'band'); });
     const cv = this.cv;
@@ -125,7 +131,7 @@ export class StormGame {
     this.mode = m; this.el.querySelector('.band').classList.toggle('on', m === 'band');
     this.waves = []; this.bolts = []; this.flash = 0;
     if (m === 'band') { this.step = -1; this.stepT = 0; this.caption('Beat time! 🥁 The yellow light hops along the stones. Tap a cloud and its sound goes on the stone the light is on.', -1, true); }
-    else this.caption('Back to the sky! ☁️ Rub a cloud for rain, or tap ⛈️ for a storm cloud.', -1, true);
+    else this.caption('Back to the sky! ☁️ Move a cloud over the sea to fill it with water, or tap ⛈️ for a storm cloud.', -1, true);
     this.el.querySelector('.chips').classList.toggle('hide', m === 'band');
     this.sound.tone(m === 'band' ? 520 : 390, 0.15, { type: 'triangle', vol: 0.1 });
   }
@@ -173,7 +179,7 @@ export class StormGame {
     if (id === 'chime') { osc(1046, 1040, 0.1, 0.5); osc(1568, 1560, 0.06, 0.4); }
   }
   xy(e) { const r = this.cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
-  cloudAt(p) { for (let i = this.clouds.length - 1; i >= 0; i--) { const c = this.clouds[i]; if (Math.abs(p.x - c.x) < c.r * 1.6 && Math.abs(p.y - c.y) < c.r * 1.1) return c; } return null; }
+  cloudAt(p) { for (let i = this.clouds.length - 1; i >= 0; i--) { const c = this.clouds[i]; if (c.leaving) continue; if (Math.abs(p.x - c.x) < c.r * (c.storm ? 1.6 : 1.3 + c.water * 0.6) && Math.abs(p.y - c.y) < c.r * 1.1) return c; } return null; }
   down(e) {
     e.preventDefault(); this.sound.unlock();
     const p = this.xy(e);
@@ -185,26 +191,29 @@ export class StormGame {
       return;
     }
     const c = this.cloudAt(p);
-    if (c) { this.pointers.set(e.pointerId, { c, last: p, start: p, moved: 0 }); c.held = true; c.jiggle = 1; this.sound.tone(520, 0.08, { type: 'sine', vol: 0.08 }); return; }
+    if (c) { try { this.cv.setPointerCapture(e.pointerId); } catch { /* ignore */ } this.pointers.set(e.pointerId, { c, last: p, start: p, moved: 0 }); c.held = true; c.jiggle = 1; this.sound.tone(520, 0.08, { type: 'sine', vol: 0.08 }); return; }
     // tap the avatar or earmuffs → toggle earmuffs; tap the cat → purr
     if (this.hitAvatar(p)) { this.toggleMuffs(); return; }
     if (this.hitCat(p)) { this.catPet = 1.4; this.purr(); this.caption('The kitty is not scared. Purr, purr. 🐱', -1, true); return; }
     // tap empty sky → a new cloud floats in
-    if (p.y < this.ground - this.H * 0.25 && this.clouds.length < 3) { this.clear = false; this.addCloud(clamp(p.x, this.W * 0.1, this.W * 0.9), clamp(p.y, this.H * 0.26, this.H * 0.42), true); this.caption('Here comes a new cloud! ☁️ Rub it for rain, or tap it to make a shape.', -1, true); }
-    else if (p.y < this.ground - this.H * 0.25) this.caption('That is enough clouds for now. Rub one for rain! ☁️', -1, true);
+    if (p.y < this.ground - this.H * 0.25 && this.clouds.length < 3) { this.clear = false; this.addCloud(clamp(p.x, this.W * 0.1, this.W * 0.9), clamp(p.y, this.H * 0.26, this.H * 0.42), true); this.caption('Here comes a new cloud! ☁️ Take it over the sea to collect water, or tap it to make a shape.', -1, true); }
+    else if (p.y < this.ground - this.H * 0.25) this.caption('That is enough clouds for now. ☁️', -1, true);
   }
   move(e) {
     const s = this.pointers.get(e.pointerId); if (!s) return;
     const p = this.xy(e), c = s.c;
     const d = Math.hypot(p.x - s.last.x, p.y - s.last.y);
-    c.tx = clamp(c.tx + p.x - s.last.x, this.W * 0.1, this.W * 0.9);
+    c.tx = clamp(c.tx + p.x - s.last.x, this.W * 0.02, c.storm ? this.hx0 - c.r * 1.6 : this.W * 0.98);   // the storm cloud never goes over the house
     c.ty = clamp(c.ty + p.y - s.last.y, this.H * (c.storm ? 0.38 : 0.26), this.H * (c.storm ? 0.48 : 0.42));
     s.last = p; s.moved += d;
     if (!c.storm) {
-      const before = c.rain;
-      c.rain = Math.min(1, c.rain + d / (this.W * 1.2)); c.jiggle = Math.min(1.5, c.jiggle + d / 160); c.shape = null;
-      if (before < 0.05 && c.rain >= 0.05) this.caption('Rub, rub! This cloud is filling up with rain for the flowers. 🌧️🌼', -1);
-      if (before < 0.6 && c.rain >= 0.6) this.caption('Grey clouds are full of rain. Rain is good for plants. Most clouds never make thunder. 🌱', -1);
+      c.jiggle = Math.min(1.5, c.jiggle + d / 160); c.shape = null;
+      c.rubbed = (c.rubbed || 0) + d;
+      if (c.rubbed > 250) {
+        c.rubbed = 0;
+        if (c.water > 0.3) { c.raining = true; this.caption('Squeeze! You squeezed the rain out of the cloud. 🌧️', -1); }
+        else this.caption('This cloud is too small to rain. Move it over the sea so it can collect water! 🌊', -1, true);
+      }
     } else if (!c.striking) {
       const before = c.charge;
       c.charge = Math.min(1, c.charge + d / (this.W * 2.2));
@@ -217,6 +226,11 @@ export class StormGame {
   up(e) {
     const s = this.pointers.get(e.pointerId); if (!s) return;
     this.pointers.delete(e.pointerId); s.c.held = false;
+    if (s.moved > 20 && (s.c.tx < this.W * 0.1 || s.c.tx > this.W * 0.92)) {   // dragged to the edge → float away
+      const c = s.c; c.leaving = true; c.charge = 0; c.water = 0; c.tx = c.tx < this.W / 2 ? -c.r * 3 : this.W + c.r * 3;
+      if (c === this.stormCloud) { this.stormCloud = null; this.el.querySelector('.stormc').classList.remove('on'); }
+      this.caption('Bye-bye, cloud! ☁️', -1, true); return;
+    }
     if (s.moved < 8 && !s.c.storm) {                    // tap an everyday cloud → it changes shape
       const c = s.c, i = c.shape ? (SHAPE_ORDER.indexOf(c.shape) + 1) % (SHAPE_ORDER.length + 1) : 0;
       c.shape = i < SHAPE_ORDER.length ? SHAPE_ORDER[i] : null; c.morph = 0;
@@ -237,10 +251,32 @@ export class StormGame {
 
   addCloud(x, y, fromSide = false, storm = false) {
     const r = this.H * (storm ? 0.095 : rnd(0.07, 0.085));
-    const c = { storm, rain: 0, shape: null, x: fromSide ? (x < this.W / 2 ? -r * 2 : this.W + r * 2) : x, y, tx: x, ty: y, r, charge: 0, jiggle: 0, held: false, striking: 0, ice: [], seed: Math.random() * 10, rainT: 0 };
+    const c = { storm, water: 0, raining: false, shape: null, x: fromSide ? (x < this.W / 2 ? -r * 2 : this.W + r * 2) : x, y, tx: x, ty: y, r, charge: 0, jiggle: 0, held: false, striking: 0, ice: [], seed: Math.random() * 10, rainT: 0 };
     for (let i = 0; i < 14; i++) c.ice.push({ x: rnd(-1, 1), y: rnd(-0.5, 0.5), vx: rnd(-1, 1), vy: rnd(-1, 1) });
     this.clouds.push(c); this.sound.tone(700, 0.12, { type: 'sine', vol: 0.06 });
     return c;
+  }
+  removeClouds() {
+    if (this.mode === 'band') { this.clearBeat(); return; }
+    for (const c of this.clouds) { c.leaving = true; c.held = false; c.charge = 0; c.water = 0; c.raining = false; c.tx = c.x < this.W / 2 ? -c.r * 3 : this.W + c.r * 3; }
+    this.stormCloud = null; this.el.querySelector('.stormc').classList.remove('on');
+    this.pointers.clear(); this.drops = []; this.vapor = []; this.waves = []; this.bolts = []; this.puffs = [];
+    this.sound.tone(520, 0.1, { type: 'sine', vol: 0.07 });
+    this.caption('All the clouds floated away. ☁️ Tap the sky if you want one back.', -1, true);
+  }
+  startOver() {
+    if (this.mode === 'band') this.setMode('storm');
+    this.clouds = []; this.drops = []; this.vapor = []; this.toldVapor = false; this.waves = []; this.bolts = []; this.puffs = []; this.pointers.clear();
+    this.stormCloud = null; this.clear = false; this.rainbow = 0; this.meter = 0; this.reaction = null; this.bloomed = false;
+    this.steps = this.steps.map(() => []);
+    for (const f of this.flowers) f.grow = 0.15;
+    for (let i = 0; i < 2; i++) this.addCloud(this.W * (0.2 + i * 0.3), this.H * (0.29 + i * 0.04));
+    if (this.muffs) this.toggleMuffs();
+    this.slow = false; this.stepLen = 0.32; this.loud = 1;
+    const el = this.el; el.querySelector('.slow').classList.remove('on'); el.querySelector('.stormc').classList.remove('on');
+    el.querySelector('.loud').innerHTML = '🔉<small>Medium</small>';
+    el.querySelectorAll('.chips span').forEach(ch => ch.classList.remove('on', 'done'));
+    this.caption('Fresh start! ☁️ Move a cloud over the sea to fill it with water, or tap it to make a shape.', -1, true);
   }
   toggleStormCloud() {
     const b = this.el.querySelector('.stormc');
@@ -252,7 +288,7 @@ export class StormGame {
       this.clear = false;
       if (this.clouds.filter(c => !c.leaving).length >= 3) { const old = this.clouds.find(c => !c.storm && !c.leaving); if (old) { old.leaving = true; old.tx = -old.r * 3; } }
       const live = this.clouds.filter(c => !c.leaving);
-      const spot = [0.45, 0.62, 0.3, 0.2, 0.55].map(f => f * this.W).sort((a, b) => Math.min(...live.map(c => Math.abs(c.tx - b)), 1e9) - Math.min(...live.map(c => Math.abs(c.tx - a)), 1e9))[0];
+      const spot = [0.45, 0.3, 0.2, 0.52].map(f => f * this.W).sort((a, b) => Math.min(...live.map(c => Math.abs(c.tx - b)), 1e9) - Math.min(...live.map(c => Math.abs(c.tx - a)), 1e9))[0];
       this.stormCloud = this.addCloud(spot, this.H * 0.42, true, true); b.classList.add('on');
       this.caption('This is a special storm cloud. ⛈️ Most clouds are NOT storm clouds. Only storm clouds can make thunder. Rub it to fill it with sparkles.', -1, true);
     }
@@ -266,7 +302,7 @@ export class StormGame {
   }
   clearSky() {
     this.clear = true; this.rainbow = 0.01; this.stormCloud = null; this.el.querySelector('.stormc').classList.remove('on');
-    for (const c of this.clouds) { c.tx = c.x < this.W / 2 ? -c.r * 3 : this.W + c.r * 3; c.charge = 0; c.rain = 0; c.leaving = true; }
+    for (const c of this.clouds) { c.tx = c.x < this.W / 2 ? -c.r * 3 : this.W + c.r * 3; c.charge = 0; c.water = 0; c.raining = false; c.leaving = true; }
     this.sound.win(); this.caption('Clear sky! 🌈 The storm floated away. Tap the sky to bring a cloud back.', -1, true);
   }
 
@@ -310,7 +346,7 @@ export class StormGame {
     this.thunder(outside, w.near);
     this.caption(outside < 0.4
       ? 'The sound reached the house. 🏠 It came from far away, so it is just a soft rumble.'
-      : 'The sound reached the house. 🏠 The window just hums. Thunder is only sound. It can\'t hurt you. You are cosy inside.', 4, true);
+      : 'The sound reached the house. 🏠 Thunder is only sound. It can\'t hurt you. You are cosy inside.', 4, true);
     if (this.muffs) this.caption('Look at the meter: with earmuffs, it is even quieter inside. 🎧', 4);
     const reactions = ['cocoa', 'cat', 'window'];
     this.reaction = reactions[this.reactCycle++ % 3]; this.reactT = 2.4;
@@ -321,18 +357,13 @@ export class StormGame {
     const ctx = s.ctx, t = ctx.currentTime;
     const gainMax = Math.min(0.7, 0.45 * level * this.loud * (this.muffs ? 0.45 : 1));
     const src = ctx.createBufferSource(); src.buffer = s.noiseBuf; src.loop = true;
-    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = this.muffs ? 220 : near ? 700 : 320; lp.Q.value = 0.7;
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = this.muffs ? 220 : near ? 420 : 300; lp.Q.value = 0.7;
     const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(gainMax, t + (near ? 0.04 : 0.25));
+    g.gain.exponentialRampToValueAtTime(gainMax, t + (near ? 0.18 : 0.3));
     // rolling rumble
     for (let i = 1; i < 6; i++) g.gain.exponentialRampToValueAtTime(Math.max(0.0002, gainMax * (0.75 - i * 0.12) * rnd(0.7, 1.2)), t + 0.3 + i * 0.35);
     g.gain.exponentialRampToValueAtTime(0.0001, t + 2.8);
     src.connect(lp); lp.connect(g); g.connect(s.master); src.start(t); src.stop(t + 3);
-    if (near && !this.muffs) { // a gentle crackle at the start
-      const c = ctx.createBufferSource(); c.buffer = s.noiseBuf; const hp = ctx.createBiquadFilter(); hp.type = 'bandpass'; hp.frequency.value = 1500;
-      const cg = ctx.createGain(); cg.gain.setValueAtTime(0.12 * level, t); cg.gain.exponentialRampToValueAtTime(0.0001, t + 0.25);
-      c.connect(hp); hp.connect(cg); cg.connect(s.master); c.start(t); c.stop(t + 0.3);
-    }
   }
   purr() { for (let i = 0; i < 3; i++) this.sound.tone(180 + i * 10, 0.18, { type: 'sine', vol: 0.05, delay: i * 0.22 }); }
 
@@ -364,12 +395,28 @@ export class StormGame {
       // a full cloud waits for a tap
       // rain from charged clouds
       c.rainT -= dt;
-      if (!c.storm && c.rain > 0.05 && !c.held) c.rain = Math.max(0, c.rain - dt * 0.06);
-      if (!c.storm && c.rain > 0.05 && c.rainT <= 0 && !c.leaving) { c.rainT = 0.05; this.drops.push({ x: c.x + rnd(-c.r, c.r), y: c.y + c.r * 0.5, v: this.H * 0.9 }); }
+      if (!c.storm && !c.leaving) {
+        const overSea = c.x < this.shore;
+        if (overSea && !c.raining && c.water < 1) {
+          // evaporation: the sun warms the sea and tiny bits of water float up into the cloud
+          c.water = Math.min(1, c.water + dt * 0.09);
+          c.vapT = (c.vapT || 0) - dt;
+          if (c.vapT <= 0) { c.vapT = 0.12; this.vapor.push({ x: c.x + rnd(-c.r, c.r) * 0.9, y: this.ground + 6, ty: c.y + c.r * 0.3, life: 1 }); }
+          if (!this.toldVapor) { this.toldVapor = true; this.caption('The sun warms the sea. ☀️🌊 Tiny bits of water float up into the sky. That is called evaporation!', -1); this.caption('The water bits join the cloud, so the cloud gets bigger and bigger. ☁️', -1); }
+        }
+        if (c.water >= 1 && !c.raining) { c.raining = true; this.caption('The cloud is full and heavy with water drops. So… it rains! 🌧️', -1, true); }
+        if (c.raining) {
+          c.water = Math.max(0, c.water - dt * 0.07);
+          if (c.rainT <= 0) { c.rainT = 0.05; this.drops.push({ x: c.x + rnd(-c.r, c.r) * (0.8 + c.water * 0.5), y: c.y + c.r * 0.5, v: this.H * 0.9 }); }
+          if (c.water < 0.12) { c.raining = false; this.caption(c.x < this.shore ? 'The rain went back into the sea. 🌊 Now the cloud can collect water again — round and round!' : 'The cloud let go of its water, so now it is small again. ☁️ Take it back over the sea to fill it up!', -1); }
+        }
+      }
       if (c.storm && c.charge > 0.25 && c.rainT <= 0 && !c.leaving) { c.rainT = 0.05; this.drops.push({ x: c.x + rnd(-c.r, c.r), y: c.y + c.r * 0.5, v: this.H * 0.9 }); }
     }
     this.clouds = this.clouds.filter(c => !(c.leaving && (c.x < -c.r * 2.5 || c.x > this.W + c.r * 2.5)));
     for (const c of this.clouds) if (c.shape) c.morph = Math.min(1, (c.morph || 0) + dt * 2.5);
+    for (const v of this.vapor) { v.y += (v.ty - v.y) * Math.min(1, dt * 1.2) - dt * 20; v.life -= dt * 0.7; }
+    this.vapor = this.vapor.filter(v => v.life > 0 && v.y > v.ty - 5);
     for (const d of this.drops) {
       d.y += d.v * dt;
       if (d.y >= this.ground - 2 && d.x > this.shore) { d.dead = true; for (const f of this.flowers) if (Math.abs(f.x * this.W - d.x) < this.W * 0.03) f.grow = Math.min(1, f.grow + 0.004); }
@@ -404,7 +451,7 @@ export class StormGame {
     const charge = this.clouds.reduce((a, c) => a + c.charge, 0) / 3;
     // sky (never dark — just a little greyer when clouds are full)
     const sky = g.createLinearGradient(0, 0, 0, gr);
-    sky.addColorStop(0, mix('#6ec3ff', '#8a9cc0', charge)); sky.addColorStop(1, mix('#c8ecff', '#b8c4d8', charge));
+    sky.addColorStop(0, '#6ec3ff'); sky.addColorStop(1, '#c8ecff');
     g.fillStyle = sky; g.fillRect(0, 0, W, H);
     // sun
     if (this.mode === 'storm') g.fillStyle = '#ffe066'; else g.fillStyle = 'rgba(0,0,0,0)';
@@ -446,6 +493,7 @@ export class StormGame {
     g.strokeStyle = 'rgba(80,140,220,.75)'; g.lineWidth = 2;
     for (const d of this.drops) { g.beginPath(); g.moveTo(d.x, d.y); g.lineTo(d.x - 2, d.y + 9); g.stroke(); }
     // clouds
+    for (const v of this.vapor) { g.fillStyle = `rgba(255,255,255,${0.7 * v.life})`; circle(g, v.x + Math.sin(v.y * 0.05) * 6, v.y, 3.5); g.fill(); }
     if (this.mode === 'storm') for (const c of this.clouds) this.drawCloud(g, c);
     else for (const p of this.pads) this.drawPad(g, p);
     // hot-air puffs + bolts
@@ -468,11 +516,11 @@ export class StormGame {
     }
     if (this.splash) { const k = 1 - this.splash.life / 0.6; g.strokeStyle = `rgba(255,255,255,${1 - k})`; g.lineWidth = 3; g.beginPath(); g.ellipse(this.splash.x, this.ground + this.H * 0.03, 10 + k * 40, 4 + k * 10, 0, 0, Math.PI * 2); g.stroke(); }
     if (this.words) this.drawLabels(g);
-    if (this.flash > 0) { g.fillStyle = `rgba(255,255,240,${this.flash})`; g.fillRect(0, 0, W, H); }
   }
   drawCloud(g, c) {
     const k = c.charge, j = c.jiggle;
-    const col = c.storm ? mix('#d4dbe8', '#a0acc4', k * 0.8) : mix('#ffffff', '#b4bfd2', c.rain * 0.9);
+    const col = c.storm ? mix('#eef2f8', '#cfd6e4', k) : mix('#ffffff', '#d2d9e6', c.water);
+    const R = c.storm ? c.r : c.r * (0.75 + c.water * 0.55);
     const wob = (i) => Math.sin(this.t * 6 + i + c.seed) * j * 3;
     if (k >= 1) { g.shadowColor = '#ffe066'; g.shadowBlur = 30 + Math.sin(this.t * 20) * 10; }
     g.fillStyle = col;
@@ -480,7 +528,7 @@ export class StormGame {
     const tall = [[-0.8, 0.25, 0.55], [0.8, 0.25, 0.55], [0, 0.2, 0.75], [-0.3, -0.35, 0.6], [0.3, -0.35, 0.6], [0, -0.85, 0.55], [-0.9, -1.25, 0.35], [-0.4, -1.3, 0.42], [0.2, -1.32, 0.45], [0.8, -1.28, 0.4], [1.25, -1.22, 0.3]];
     let parts = c.storm ? tall : fluffy;
     if (c.shape) { const sh = SHAPES[c.shape].parts, m = c.morph || 0; parts = sh.map((p, i) => { const f = fluffy[i % fluffy.length]; return [f[0] + (p[0] - f[0]) * m, f[1] + (p[1] - f[1]) * m, f[2] + (p[2] - f[2]) * m]; }); }
-    parts.forEach(([dx, dy, s2], i) => { circle(g, c.x + dx * c.r + wob(i), c.y + dy * c.r + wob(i + 3), s2 * c.r); g.fill(); });
+    parts.forEach(([dx, dy, s2], i) => { circle(g, c.x + dx * R + wob(i), c.y + dy * R + wob(i + 3), s2 * R); g.fill(); });
     g.shadowBlur = 0;
     if (!c.storm) return;   // everyday clouds have no sparkles inside
     // flashing from the inside
@@ -519,9 +567,9 @@ export class StormGame {
       for (const c of this.clouds) {
         if (c.leaving) continue;
         const where = c.x < this.shore * 0.85 ? 'over the sea' : c.x > this.hx0 - this.W * 0.12 ? 'close to the house' : 'far away';
-        const label = !c.storm ? (c.rain > 0.05 ? 'Raining 🌧️' : 'Rub for rain · tap for shapes')
+        const label = !c.storm ? (c.raining ? 'Raining 🌧️' : c.x < this.shore && c.water < 1 ? `Collecting water 💧 ${Math.round(c.water * 100)}%` : c.water > 0.3 ? 'Full of water · rub to squeeze' : 'Take me over the sea 🌊 · tap for shapes')
           : c.charge >= 1 ? 'Full! Tap me ⚡' : c.held ? `Storm cloud · ${where}` : c.charge > 0.05 ? `Sparkles: ${Math.round(c.charge * 100)}%` : 'Storm cloud · rub me';
-        this.tag(g, label, c.x, c.y + c.r * (c.storm ? 1.0 : 1.05), c.charge >= 1 ? 'rgba(255,224,102,.95)' : 'rgba(255,255,255,.88)');
+        this.tag(g, label, c.x, c.y + c.r * (c.storm ? 1.0 : 0.85 + c.water * 0.45), c.charge >= 1 ? 'rgba(255,224,102,.95)' : 'rgba(255,255,255,.88)');
       }
     } else {
       const names = { crackle: 'Crackle', rumble: 'Rumble', boom: 'BOOM', rain: 'Rain', chime: 'Ting' };
@@ -574,12 +622,10 @@ export class StormGame {
     g.fillStyle = '#c08a5a'; g.fillRect(x0, gr - 10, x1 - x0, 10);
     // walls (cut-away edges)
     g.fillStyle = '#ffffff'; g.fillRect(x0 - wall, top, wall, gr - top); g.fillRect(x1, top, wall, gr - top); g.fillRect(x0 - wall, top - 4, x1 - x0 + wall * 2, 10);
-    // window in the wall facing the storm (hums when the thunder arrives)
-    const hum = this.hum > 0 ? Math.sin(this.t * 60) * 2 * Math.min(1, this.hum) : 0;
+    // window in the wall facing the storm (always calm and still)
     const wy = this.win.y - H * 0.06, wh = H * 0.12;
-    g.fillStyle = '#bfe8ff'; g.fillRect(x0 - wall + hum, wy, wall, wh);
-    g.strokeStyle = '#6a4a2a'; g.lineWidth = 3; g.strokeRect(x0 - wall + hum, wy, wall, wh);
-    if (this.hum > 0) { g.strokeStyle = `rgba(120,180,255,${Math.min(1, this.hum)})`; g.lineWidth = 2.5; for (let i = 0; i < 3; i++) { g.beginPath(); for (let k = 0; k <= 12; k++) g.lineTo(x0 + 6 + k * 3, wy + wh * (0.25 + i * 0.25) + Math.sin(k + this.t * 20) * 2); g.stroke(); } }
+    g.fillStyle = '#bfe8ff'; g.fillRect(x0 - wall, wy, wall, wh);
+    g.strokeStyle = '#6a4a2a'; g.lineWidth = 3; g.strokeRect(x0 - wall, wy, wall, wh);
     // lamp glow
     const lx = x0 + (x1 - x0) * 0.15;
     const lg = g.createRadialGradient(lx, top + H * 0.12, 2, lx, top + H * 0.12, H * 0.16); lg.addColorStop(0, 'rgba(255,220,140,.6)'); lg.addColorStop(1, 'rgba(255,220,140,0)');
@@ -592,7 +638,7 @@ export class StormGame {
     g.font = `${H * 0.03}px sans-serif`; g.textBaseline = 'top'; g.fillText(this.muffs ? '🎧' : '🔈', mx - 6, my + bh * 5 - H * 0.03);
     for (let i = 0; i < 5; i++) {
       const on = this.meter * 5 > i, wasOut = (this.meterOut || 0) * 5 > i && this.meter > 0.02;
-      g.fillStyle = on ? ['#7ed957', '#7ed957', '#ffd23f', '#ffb020', '#ff9a3c'][i] : wasOut ? 'rgba(255,255,255,.7)' : 'rgba(255,255,255,.35)';
+      g.fillStyle = on ? ['#7ed957', '#6fd0a0', '#5ac0d8', '#4aa3ff', '#6a8cff'][i] : wasOut ? 'rgba(255,255,255,.7)' : 'rgba(255,255,255,.35)';
       const h = bh * (i + 1);
       g.fillRect(mx + 22 + i * (bw + 3), my + bh * 5 - h + 10, bw, h);
     }
