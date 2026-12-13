@@ -111,3 +111,12 @@ A cosy evening shift at an animal clinic — an original, kid-friendly take on t
 - **Special rooms:** X-ray (copy the lights), Heart Room (tap hearts, skip rain clouds), Fix-it Room (use the tools in order). They unlock on shifts 2, 3 and 4.
 - **Extras:** shoo out pretenders that sneak in, mop up puddles, find the lost kitten, help 🚑 ambulance patients (shift 4+) quickly for double coins, and drink ☕ cocoa when you get sleepy.
 - **Between shifts:** stars, coins, a shop with upgrades (quick scanner, roller shoes, comfy chairs, big cocoa mug, lucky bell) and uniforms. Shifts keep going with a few more patients each time.
+
+## 🌩️ Storm Maker (for little ones)
+A gentle sandbox to help a toddler get comfortable with thunder. No words, no voices, no scary parts — just cause and effect.
+- **Rub or drag a cloud** → ice bits bump around inside and sparkles fill it up → the cloud **glows and flashes from the inside** with little sparks. A cloud dragged far out over the sea sends a distant bolt into the water.
+- **The air puffs → sound rings roll out** and **stepping stones light up one by one** between the flash and the house, so he can *see* the gap between flash and boom.
+- **The cosy house:** when the rings arrive the window just hums. His avatar sips cocoa, pets the cat or waves at the window. A meter on the wall shows how much quieter it is inside.
+- **🎧 Earmuffs** (big button, or tap the avatar) make it even quieter inside — a real coping tool he can ask for.
+- **Tap the sky** for a new cloud, **tap the cat** to make it happy, **one giant 🌈 button** clears the sky. Rain makes the flowers grow.
+- **Hold 🏠** to leave (a quick tap doesn't exit, so little fingers can't leave by accident).

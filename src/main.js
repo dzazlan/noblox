@@ -10,6 +10,7 @@ import { Game } from './game/game.js';
 import { GardenGame, newGardenState } from './garden/garden.js';
 import { Net, cleanName } from './net/net.js';
 import { ClinicGame } from './clinic/clinic.js';
+import { StormGame } from './storm/storm.js';
 import { newClinicState, UPGRADES as CUP, UNIFORMS, shiftConfig, ROOMS as CROOMS } from './clinic/data.js';
 import { CROPS, RARITY, GEAR, PETS, BED_PRICES, START as GSTART, MAX_BEDS, crop as cropOf, fruitValue, fruitLabel } from './garden/data.js';
 import { load, save, remove, DEFAULT_PROFILE, DEFAULT_PROGRESS, unpackState } from './save.js';
@@ -190,6 +191,13 @@ class App {
           </button>
         </div>
         <div class="row" style="margin-top:14px">
+          <button class="gamecard storm" data-a="storm">
+            <h2>🌩️ Storm Maker</h2>
+            <p>For little ones: rub the clouds, see the flash, watch the rumble roll to a cosy house. Learn that thunder is just sound.</p>
+            <span class="btn play" style="display:inline-block">▶ Play</span>
+          </button>
+        </div>
+        <div class="row" style="margin-top:14px">
           <button class="gamecard clinic" data-a="clinic">
             <h2>🐾 Pawprint Clinic</h2>
             <p>Work the evening shift at a cosy animal clinic. Help sick animals feel better — and spot the sneaky pretenders in costumes!</p>
@@ -208,6 +216,7 @@ class App {
       cheddar: () => this.showChapters(),
       garden: () => this.startGarden(),
       clinic: () => this.showClinicStart(),
+      storm: () => this.startStorm(),
       avatar: () => this.showAvatar(),
       parents: () => this.showParentGate(),
     });
@@ -374,6 +383,14 @@ class App {
       <p class="note">Getting sleepy 🥱? Drink cocoa ☕ in the Cocoa Corner.</p>
       <div class="row"><button class="btn" data-a="go">▶ Start shift</button><button class="btn yellow" data-a="shop">🛍️ Clinic shop</button>${n > 1 ? '<button class="btn alt small" data-a="how">❓ How to play</button>' : ''}<button class="btn alt small" data-a="home">🏠 Home</button></div>
     </div></div>`, { go: () => this.startClinic(), shop: () => this.showClinicShop(), how: () => this.showClinicHelp(), home: () => this.showHub() });
+  }
+  startStorm() {
+    this.clearScreens();
+    if (this.game) this.game.dispose();
+    this.input.reset(); this.input.enabled = false;
+    this.sound.unlock(); this.sound.ambience(false);
+    this.ui.hud.classList.add('hidden');
+    this.game = new StormGame(this);
   }
   showClinicHelp() {
     this.screen(`<div class="screen dim fadein"><div class="panel">

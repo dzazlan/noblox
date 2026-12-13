@@ -1,0 +1,425 @@
+// Storm Maker – a toddler sandbox for getting comfortable with thunder.
+// Rub a cloud → it fills with sparkles → the cloud glows and flashes from the inside (or, far out
+// over the sea, a distant bolt drops into the water) → the air puffs → sound rings roll across glowing
+// stepping stones → when they reach the cosy house the windows just hum, and the avatar sips cocoa or
+// pets the cat. No words, no voices: everything is cause and effect.
+import * as THREE from 'three';
+
+const rnd = (a, b) => a + Math.random() * (b - a);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+export class StormGame {
+  constructor(app) {
+    this.kind = 'storm';
+    this.app = app; this.sound = app.sound;
+    this.scene = new THREE.Scene(); this.scene.background = new THREE.Color('#8fd3ff');
+    this.camera = new THREE.PerspectiveCamera();
+    this.paused = false; this.finished = false;
+    this.t = 0;
+    this.clouds = []; this.bolts = []; this.puffs = []; this.waves = []; this.drops = []; this.flowers = [];
+    this.flash = 0; this.hum = 0; this.meter = 0; this.muffs = false; this.rainbow = 0; this.clear = false;
+    this.reaction = null; this.reactT = 0; this.reactCycle = 0; this.catPet = 0;
+    this.strikes = 0;
+    this.pointers = new Map();
+    this.buildDom();
+    this.resize();
+    for (let i = 0; i < 2; i++) this.addCloud(this.W * (0.18 + i * 0.3), this.H * (0.16 + i * 0.05));
+    for (let i = 0; i < 6; i++) this.flowers.push({ x: rnd(0.46, 0.66), grow: 0.15, hue: ['#ff6b8a', '#ffd23f', '#b48aff', '#ff9a3c'][i % 4] });
+    this.sound.unlock();
+    window.__storm = this;
+  }
+
+  // ---------------------------------------------------------------- DOM + input
+  buildDom() {
+    const el = document.createElement('div'); el.id = 'storm';
+    el.innerHTML = `<canvas></canvas>
+      <button class="sbtn home" aria-label="Home"><i></i>🏠</button>
+      <button class="sbtn muffs" aria-label="Earmuffs">🎧</button>
+      <button class="sbtn rainbow">🌈</button>`;
+    document.body.appendChild(el); this.el = el;
+    this.cv = el.querySelector('canvas'); this.g = this.cv.getContext('2d');
+    const home = el.querySelector('.home');
+    let holdT = null;
+    const startHold = e => { e.preventDefault(); home.classList.add('holding'); holdT = setTimeout(() => this.app.quitGame(), 900); };
+    const stopHold = () => { home.classList.remove('holding'); clearTimeout(holdT); };
+    home.addEventListener('pointerdown', startHold); home.addEventListener('pointerup', stopHold); home.addEventListener('pointerleave', stopHold); home.addEventListener('pointercancel', stopHold);
+    el.querySelector('.muffs').addEventListener('pointerdown', e => { e.preventDefault(); this.toggleMuffs(); });
+    el.querySelector('.rainbow').addEventListener('pointerdown', e => { e.preventDefault(); this.clearSky(); });
+    const cv = this.cv;
+    cv.addEventListener('pointerdown', e => this.down(e));
+    cv.addEventListener('pointermove', e => this.move(e));
+    for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) cv.addEventListener(ev, e => this.up(e));
+    this.onResize = () => this.resize(); addEventListener('resize', this.onResize);
+  }
+  resize() {
+    const dpr = Math.min(2, devicePixelRatio || 1);
+    this.W = innerWidth; this.H = innerHeight;
+    this.cv.width = this.W * dpr; this.cv.height = this.H * dpr;
+    this.g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    this.ground = this.H * 0.8; this.shore = this.W * 0.42;
+    this.hx0 = this.W * 0.68; this.hx1 = this.W * 0.97; this.hTop = this.ground - this.H * 0.36;
+    this.win = { x: this.hx0, y: this.hTop + this.H * 0.14 };
+  }
+  xy(e) { const r = this.cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
+  cloudAt(p) { for (let i = this.clouds.length - 1; i >= 0; i--) { const c = this.clouds[i]; if (Math.abs(p.x - c.x) < c.r * 1.6 && Math.abs(p.y - c.y) < c.r * 1.1) return c; } return null; }
+  down(e) {
+    e.preventDefault(); this.sound.unlock();
+    const p = this.xy(e);
+    const c = this.cloudAt(p);
+    if (c) { this.pointers.set(e.pointerId, { c, last: p, start: p, moved: 0 }); c.held = true; c.jiggle = 1; this.sound.tone(520, 0.08, { type: 'sine', vol: 0.08 }); return; }
+    // tap the avatar or earmuffs → toggle earmuffs; tap the cat → purr
+    if (this.hitAvatar(p)) { this.toggleMuffs(); return; }
+    if (this.hitCat(p)) { this.catPet = 1.4; this.purr(); return; }
+    // tap empty sky → a new cloud floats in
+    if (p.y < this.ground - this.H * 0.25 && this.clouds.length < 3) { this.clear = false; this.addCloud(p.x, clamp(p.y, this.H * 0.1, this.H * 0.32), true); }
+  }
+  move(e) {
+    const s = this.pointers.get(e.pointerId); if (!s) return;
+    const p = this.xy(e), c = s.c;
+    const d = Math.hypot(p.x - s.last.x, p.y - s.last.y);
+    c.tx = clamp(c.tx + p.x - s.last.x, this.W * 0.06, this.W * 0.9);
+    c.ty = clamp(c.ty + p.y - s.last.y, this.H * 0.1, this.H * 0.34);
+    s.last = p; s.moved += d;
+    if (!c.striking) {
+      c.charge = Math.min(1, c.charge + d / (this.W * 2.2));
+      c.jiggle = Math.min(1.5, c.jiggle + d / 120);
+    }
+  }
+  up(e) {
+    const s = this.pointers.get(e.pointerId); if (!s) return;
+    this.pointers.delete(e.pointerId); s.c.held = false;
+    if (s.moved < 8 && !s.c.striking) { s.c.charge = Math.min(1, s.c.charge + 0.12); s.c.jiggle = 1.2; } // little taps add a bit too
+  }
+  hitAvatar(p) { const a = this.avatarPos(); return Math.abs(p.x - a.x) < this.H * 0.07 && p.y > a.y - this.H * 0.2 && p.y < a.y + this.H * 0.02; }
+  hitCat(p) { const c = this.catPos(); return Math.abs(p.x - c.x) < this.H * 0.07 && Math.abs(p.y - c.y) < this.H * 0.06; }
+  avatarPos() { return { x: this.hx0 + (this.hx1 - this.hx0) * 0.42, y: this.ground - this.H * 0.06 }; }
+  catPos() { return { x: this.hx0 + (this.hx1 - this.hx0) * 0.78, y: this.ground - this.H * 0.035 }; }
+
+  addCloud(x, y, fromSide = false) {
+    const r = this.H * rnd(0.07, 0.085);
+    const c = { x: fromSide ? (x < this.W / 2 ? -r * 2 : this.W + r * 2) : x, y, tx: x, ty: y, r, charge: 0, jiggle: 0, held: false, striking: 0, ice: [], seed: Math.random() * 10, rainT: 0 };
+    for (let i = 0; i < 14; i++) c.ice.push({ x: rnd(-1, 1), y: rnd(-0.5, 0.5), vx: rnd(-1, 1), vy: rnd(-1, 1) });
+    this.clouds.push(c); this.sound.tone(700, 0.12, { type: 'sine', vol: 0.06 });
+    return c;
+  }
+  toggleMuffs() {
+    this.muffs = !this.muffs;
+    this.sound.tone(this.muffs ? 440 : 660, 0.12, { type: 'triangle', vol: 0.1 });
+    if (this.muffs)
+    this.el.querySelector('.muffs').classList.toggle('on', this.muffs);
+  }
+  clearSky() {
+    this.clear = true; this.rainbow = 0.01;
+    for (const c of this.clouds) { c.tx = c.x < this.W / 2 ? -c.r * 3 : this.W + c.r * 3; c.charge = 0; c.leaving = true; }
+    this.sound.win();
+  }
+
+  // ---------------------------------------------------------------- lightning & thunder
+  strike(c) {
+    c.striking = 0.5; c.glow = 0.6; this.strikes++;
+    let src;
+    if (c.x < this.shore * 0.85) {
+      // far out over the sea: a distant bolt drops into the water
+      const from = { x: c.x, y: c.y + c.r * 0.55 }, to = { x: c.x + rnd(-20, 20), y: this.ground + this.H * 0.03 };
+      const pts = [from]; const n = 8;
+      for (let i = 1; i < n; i++) { const k = i / n; pts.push({ x: from.x + (to.x - from.x) * k + rnd(-1, 1) * this.W * 0.02, y: from.y + (to.y - from.y) * k }); }
+      pts.push(to);
+      this.bolts.push({ pts, life: 0.4 });
+      for (let i = 0; i < pts.length; i += 2) this.puffs.push({ x: pts[i].x, y: pts[i].y, life: 0.5 });
+      this.splash = { x: to.x, life: 0.6 };
+      src = { x: c.x, y: this.ground - 4 };
+    } else {
+      // everywhere else the cloud just lights up from the inside, with little sparks jumping about
+      c.sparks = Array.from({ length: 7 }, () => ({ a: rnd(-1, 1), b: rnd(-0.5, 0.5), c: rnd(-1, 1), d: rnd(-0.5, 0.5) }));
+      for (let i = 0; i < 4; i++) this.puffs.push({ x: c.x + rnd(-0.8, 0.8) * c.r, y: c.y + rnd(-0.3, 0.3) * c.r, life: 0.5 });
+      src = { x: c.x, y: c.y };
+    }
+    this.flash = 0.18;
+    // sound rings start at the flash and roll towards the house
+    const dist = Math.hypot(this.win.x - src.x, this.win.y - src.y);
+    const stones = [];
+    const gx0 = Math.min(src.x, this.hx0 - 30), gx1 = this.hx0 - 20, step = this.W * 0.075;
+    for (let x = gx1; x > gx0 + step * 0.4; x -= step) stones.push({ x, lit: 0 });
+    this.waves.push({ x: src.x, y: src.y, r: 0, speed: this.W * 0.2, dist, arrived: false, stones, near: dist < this.W * 0.3 });
+    c.charge = 0;
+  }
+  arrive(w) {
+    const outside = clamp(1 - w.dist / (this.W * 0.85), 0.18, 1);   // far = soft rumble, near = louder
+    const inside = outside * 0.6 * (this.muffs ? 0.4 : 1);           // walls and earmuffs make it quieter
+    this.meter = Math.max(this.meter, inside); this.meterOut = outside;
+    this.hum = 1.2;
+    this.thunder(outside, w.near);
+    const reactions = ['cocoa', 'cat', 'window'];
+    this.reaction = reactions[this.reactCycle++ % 3]; this.reactT = 2.4;
+    if (this.reaction === 'cat') this.catPet = 1.6;
+  }
+  thunder(level, near) {
+    const s = this.sound; if (!s.ctx || !s.noiseBuf) return;
+    const ctx = s.ctx, t = ctx.currentTime;
+    const gainMax = 0.5 * level * (this.muffs ? 0.45 : 1);
+    const src = ctx.createBufferSource(); src.buffer = s.noiseBuf; src.loop = true;
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = this.muffs ? 220 : near ? 700 : 320; lp.Q.value = 0.7;
+    const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(gainMax, t + (near ? 0.04 : 0.25));
+    // rolling rumble
+    for (let i = 1; i < 6; i++) g.gain.exponentialRampToValueAtTime(Math.max(0.0002, gainMax * (0.75 - i * 0.12) * rnd(0.7, 1.2)), t + 0.3 + i * 0.35);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 2.8);
+    src.connect(lp); lp.connect(g); g.connect(s.master); src.start(t); src.stop(t + 3);
+    if (near && !this.muffs) { // a gentle crackle at the start
+      const c = ctx.createBufferSource(); c.buffer = s.noiseBuf; const hp = ctx.createBiquadFilter(); hp.type = 'bandpass'; hp.frequency.value = 1500;
+      const cg = ctx.createGain(); cg.gain.setValueAtTime(0.12 * level, t); cg.gain.exponentialRampToValueAtTime(0.0001, t + 0.25);
+      c.connect(hp); hp.connect(cg); cg.connect(s.master); c.start(t); c.stop(t + 0.3);
+    }
+  }
+  purr() { for (let i = 0; i < 3; i++) this.sound.tone(180 + i * 10, 0.18, { type: 'sine', vol: 0.05, delay: i * 0.22 }); }
+
+  // ---------------------------------------------------------------- update
+  update(dt) {
+    if (this.finished) return;
+    this.t += dt;
+    for (const c of this.clouds) {
+      c.x += (c.tx - c.x) * Math.min(1, dt * (c.held ? 18 : 2.5));
+      c.y += (c.ty - c.y) * Math.min(1, dt * (c.held ? 18 : 2.5));
+      c.jiggle = Math.max(0, c.jiggle - dt * 1.5);
+      for (const b of c.ice) { b.x += b.vx * dt * (0.3 + c.jiggle * 2.5); b.y += b.vy * dt * (0.3 + c.jiggle * 2.5); if (Math.abs(b.x) > 1) b.vx *= -1; if (Math.abs(b.y) > 0.55) b.vy *= -1; }
+      if (c.glow) c.glow = Math.max(0, c.glow - dt);
+      if (!c.glow) c.sparks = null;
+      if (c.striking) c.striking = Math.max(0, c.striking - dt);
+      else if (c.charge >= 1) { c.full = (c.full || 0) + dt; if (c.full > 0.45) { c.full = 0; this.strike(c); } }
+      // rain from charged clouds
+      c.rainT -= dt;
+      if (c.charge > 0.25 && c.rainT <= 0 && !c.leaving) { c.rainT = 0.05; this.drops.push({ x: c.x + rnd(-c.r, c.r), y: c.y + c.r * 0.5, v: this.H * 0.9 }); }
+    }
+    this.clouds = this.clouds.filter(c => !(c.leaving && (c.x < -c.r * 2.5 || c.x > this.W + c.r * 2.5)));
+    for (const d of this.drops) {
+      d.y += d.v * dt;
+      if (d.y >= this.ground - 2 && d.x > this.shore) { d.dead = true; for (const f of this.flowers) if (Math.abs(f.x * this.W - d.x) < this.W * 0.03) f.grow = Math.min(1, f.grow + 0.004); }
+      if (d.y > this.ground + 10) d.dead = true;
+    }
+    this.drops = this.drops.filter(d => !d.dead);
+    for (const b of this.bolts) b.life -= dt; this.bolts = this.bolts.filter(b => b.life > 0);
+    for (const p of this.puffs) p.life -= dt; this.puffs = this.puffs.filter(p => p.life > 0);
+    for (const w of this.waves) {
+      w.r += w.speed * dt;
+      for (const s of w.stones) if (!s.lit && w.r >= Math.abs(s.x - w.x)) { s.lit = 1; this.sound.tone(880 + (s.x / this.W) * 400, 0.06, { type: 'sine', vol: 0.05 }); }
+      if (!w.arrived && w.r >= w.dist) { w.arrived = true; this.arrive(w); }
+      if (w.arrived) w.fade = (w.fade || 0) + dt;
+    }
+    this.waves = this.waves.filter(w => !w.fade || w.fade < 1.4);
+    this.flash = Math.max(0, this.flash - dt);
+    if (this.splash) { this.splash.life -= dt; if (this.splash.life <= 0) this.splash = null; }
+    this.hum = Math.max(0, this.hum - dt);
+    this.meter = Math.max(0, this.meter - dt * 0.35);
+    this.reactT = Math.max(0, this.reactT - dt); if (!this.reactT) this.reaction = null;
+    this.catPet = Math.max(0, this.catPet - dt);
+    if (this.clear && this.clouds.length === 0) this.rainbow = Math.min(1, this.rainbow + dt * 0.6);
+    else if (!this.clear) this.rainbow = Math.max(0, this.rainbow - dt);
+    this.draw();
+  }
+
+  // ---------------------------------------------------------------- drawing
+  draw() {
+    const g = this.g, W = this.W, H = this.H, gr = this.ground;
+    const charge = this.clouds.reduce((a, c) => a + c.charge, 0) / 3;
+    // sky (never dark — just a little greyer when clouds are full)
+    const sky = g.createLinearGradient(0, 0, 0, gr);
+    sky.addColorStop(0, mix('#6ec3ff', '#8a9cc0', charge)); sky.addColorStop(1, mix('#c8ecff', '#b8c4d8', charge));
+    g.fillStyle = sky; g.fillRect(0, 0, W, H);
+    // sun
+    g.fillStyle = '#ffe066'; g.globalAlpha = 0.85 + this.rainbow * 0.15; circle(g, W * 0.86, H * 0.12, H * 0.06); g.fill(); g.globalAlpha = 1;
+    // rainbow
+    if (this.rainbow > 0) {
+      const cols = ['#ff5a5a', '#ff9a3c', '#ffd23f', '#7ed957', '#4aa3ff', '#8a5ae8'];
+      g.lineWidth = H * 0.025; g.globalAlpha = this.rainbow;
+      cols.forEach((c, i) => { g.strokeStyle = c; g.beginPath(); g.arc(W * 0.4, gr, H * 0.55 - i * H * 0.025, Math.PI, 0); g.stroke(); });
+      g.globalAlpha = 1;
+    }
+    // sea + land
+    g.fillStyle = '#3aa6d8'; g.fillRect(0, gr - 4, this.shore + 20, H - gr + 4);
+    g.strokeStyle = 'rgba(255,255,255,.6)'; g.lineWidth = 3;
+    for (let row = 0; row < 3; row++) { g.beginPath(); for (let x = 0; x <= this.shore; x += 10) g.lineTo(x, gr + 10 + row * 18 + Math.sin(x * 0.04 + this.t * 2 + row) * 4); g.stroke(); }
+    g.fillStyle = '#f2dc9a'; g.beginPath(); g.moveTo(this.shore - 20, H); g.quadraticCurveTo(this.shore - 10, gr - 2, this.shore + 30, gr - 6); g.lineTo(W, gr - 6); g.lineTo(W, H); g.fill();
+    g.fillStyle = '#7cc858'; g.beginPath(); g.moveTo(this.shore + 30, gr + 4); g.quadraticCurveTo(this.shore + 40, gr - 8, this.shore + 70, gr - 8); g.lineTo(W, gr - 8); g.lineTo(W, H); g.lineTo(this.shore + 30, H); g.fill();
+    // flowers that grow in the rain
+    for (const f of this.flowers) {
+      const x = f.x * W, h = H * 0.07 * f.grow;
+      g.strokeStyle = '#3a8a3a'; g.lineWidth = 3; g.beginPath(); g.moveTo(x, gr - 6); g.lineTo(x, gr - 6 - h); g.stroke();
+      g.fillStyle = f.hue; for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2 + this.t * 0.3; circle(g, x + Math.cos(a) * 6 * f.grow + 0, gr - 6 - h + Math.sin(a) * 6 * f.grow, 5 * f.grow + 1); g.fill(); }
+      g.fillStyle = '#fff3a0'; circle(g, x, gr - 6 - h, 3.5 * f.grow + 0.5); g.fill();
+    }
+    // stepping stones (visual beats between the flash and the sound)
+    const stones = this.waves.length ? this.waves[this.waves.length - 1].stones : [];
+    const base = []; for (let x = this.hx0 - 20; x > this.W * 0.05; x -= W * 0.075) base.push(x);
+    for (const x of base) {
+      const s = stones.find(q => Math.abs(q.x - x) < 2);
+      const lit = s && s.lit;
+      g.fillStyle = lit ? '#ffe066' : '#c9c2b4'; if (lit) { g.shadowColor = '#ffe066'; g.shadowBlur = 18; }
+      const y = x < this.shore ? gr + 4 : gr - 4;
+      g.beginPath(); g.ellipse(x, y, W * 0.018, H * 0.012, 0, 0, Math.PI * 2); g.fill(); g.shadowBlur = 0;
+    }
+    // house
+    this.drawHouse(g);
+    // rain
+    g.strokeStyle = 'rgba(80,140,220,.75)'; g.lineWidth = 2;
+    for (const d of this.drops) { g.beginPath(); g.moveTo(d.x, d.y); g.lineTo(d.x - 2, d.y + 9); g.stroke(); }
+    // clouds
+    for (const c of this.clouds) this.drawCloud(g, c);
+    // hot-air puffs + bolts
+    for (const p of this.puffs) { const k = 1 - p.life / 0.5; g.fillStyle = `rgba(255,200,120,${0.5 * (1 - k)})`; circle(g, p.x, p.y, 6 + k * H * 0.05); g.fill(); }
+    for (const b of this.bolts) {
+      const a = Math.min(1, b.life / 0.2) * (0.7 + Math.random() * 0.3);
+      g.strokeStyle = `rgba(255,250,200,${a})`; g.lineWidth = 7; g.shadowColor = '#fff6a0'; g.shadowBlur = 24; g.lineJoin = 'round';
+      g.beginPath(); b.pts.forEach((p, i) => i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y)); g.stroke();
+      g.strokeStyle = `rgba(255,255,255,${a})`; g.lineWidth = 3; g.stroke(); g.shadowBlur = 0;
+    }
+    // sound rings
+    for (const w of this.waves) {
+      for (let k = 0; k < 3; k++) {
+        const r = w.r - k * W * 0.03; if (r <= 0) continue;
+        const a = (w.fade ? Math.max(0, 1 - w.fade / 1.4) : 1) * (0.55 - k * 0.15);
+        g.strokeStyle = `rgba(150,210,255,${a})`; g.lineWidth = 6 - k * 1.5;
+        g.beginPath(); g.arc(w.x, w.y, r, Math.PI * 1.05, Math.PI * 2.0 - 0.05, false); g.stroke();
+        g.beginPath(); g.arc(w.x, w.y, r, -0.3, 0.25); g.stroke();
+      }
+    }
+    if (this.splash) { const k = 1 - this.splash.life / 0.6; g.strokeStyle = `rgba(255,255,255,${1 - k})`; g.lineWidth = 3; g.beginPath(); g.ellipse(this.splash.x, this.ground + this.H * 0.03, 10 + k * 40, 4 + k * 10, 0, 0, Math.PI * 2); g.stroke(); }
+    if (this.flash > 0) { g.fillStyle = `rgba(255,255,240,${this.flash})`; g.fillRect(0, 0, W, H); }
+  }
+  drawCloud(g, c) {
+    const k = c.charge, j = c.jiggle;
+    const col = mix('#ffffff', '#a8b4cc', k * 0.8);
+    const wob = (i) => Math.sin(this.t * 6 + i + c.seed) * j * 3;
+    if (k >= 1) { g.shadowColor = '#ffe066'; g.shadowBlur = 30 + Math.sin(this.t * 20) * 10; }
+    g.fillStyle = col;
+    const parts = [[-0.9, 0.15, 0.55], [-0.4, -0.2, 0.7], [0.25, -0.3, 0.8], [0.85, 0.05, 0.6], [0, 0.25, 0.75]];
+    parts.forEach(([dx, dy, s], i) => { circle(g, c.x + dx * c.r + wob(i), c.y + dy * c.r + wob(i + 3), s * c.r); g.fill(); });
+    g.shadowBlur = 0;
+    // flashing from the inside
+    if (c.glow > 0) {
+      const a = Math.min(1, c.glow / 0.3) * (0.6 + Math.random() * 0.4);
+      const gl = g.createRadialGradient(c.x, c.y, 2, c.x, c.y, c.r * 1.5);
+      gl.addColorStop(0, `rgba(255,250,210,${a})`); gl.addColorStop(0.6, `rgba(255,230,140,${a * 0.6})`); gl.addColorStop(1, 'rgba(255,230,140,0)');
+      g.fillStyle = gl; circle(g, c.x, c.y, c.r * 1.5); g.fill();
+      if (c.sparks) { g.strokeStyle = `rgba(255,255,255,${a})`; g.lineWidth = 2.5; g.shadowColor = '#fff6a0'; g.shadowBlur = 12;
+        for (const sp of c.sparks) { if (Math.random() < 0.4) continue; const x1 = c.x + sp.a * c.r * 0.8, y1 = c.y + sp.b * c.r * 0.6, x2 = c.x + sp.c * c.r * 0.8, y2 = c.y + sp.d * c.r * 0.6;
+          g.beginPath(); g.moveTo(x1, y1); g.lineTo((x1 + x2) / 2 + rnd(-8, 8), (y1 + y2) / 2 + rnd(-8, 8)); g.lineTo(x2, y2); g.stroke(); }
+        g.shadowBlur = 0; }
+    }
+    // ice bits bumping about inside, and sparkles collecting as it charges
+    g.fillStyle = 'rgba(255,255,255,.9)';
+    for (const b of c.ice) { circle(g, c.x + b.x * c.r * 0.9, c.y + b.y * c.r * 0.7, 3); g.fill(); }
+    const n = Math.floor(k * 16);
+    for (let i = 0; i < n; i++) {
+      const a = i * 2.4 + c.seed, rr = (0.2 + (i % 4) * 0.18) * c.r;
+      const x = c.x + Math.cos(a + this.t * 2) * rr, y = c.y + c.r * 0.25 + Math.sin(a * 1.7) * c.r * 0.2;
+      g.fillStyle = i % 2 ? '#ffe066' : '#fff6c0'; star(g, x, y, 4 + Math.sin(this.t * 10 + i) * 1.5); g.fill();
+    }
+  }
+  drawHouse(g) {
+    const x0 = this.hx0, x1 = this.hx1, top = this.hTop, gr = this.ground - 8, H = this.H, wall = 12;
+    // roof
+    g.fillStyle = '#d0573a'; g.beginPath(); g.moveTo(x0 - 18, top + 4); g.lineTo((x0 + x1) / 2, top - H * 0.13); g.lineTo(x1 + 18, top + 4); g.closePath(); g.fill();
+    // cut-away inside
+    g.fillStyle = '#ffeacb'; g.fillRect(x0, top, x1 - x0, gr - top);
+    g.fillStyle = 'rgba(255,200,150,.25)'; for (let x = x0 + 20; x < x1; x += 34) g.fillRect(x, top, 10, gr - top);
+    g.fillStyle = '#c08a5a'; g.fillRect(x0, gr - 10, x1 - x0, 10);
+    // walls (cut-away edges)
+    g.fillStyle = '#ffffff'; g.fillRect(x0 - wall, top, wall, gr - top); g.fillRect(x1, top, wall, gr - top); g.fillRect(x0 - wall, top - 4, x1 - x0 + wall * 2, 10);
+    // window in the wall facing the storm (hums when the thunder arrives)
+    const hum = this.hum > 0 ? Math.sin(this.t * 60) * 2 * Math.min(1, this.hum) : 0;
+    const wy = this.win.y - H * 0.06, wh = H * 0.12;
+    g.fillStyle = '#bfe8ff'; g.fillRect(x0 - wall + hum, wy, wall, wh);
+    g.strokeStyle = '#6a4a2a'; g.lineWidth = 3; g.strokeRect(x0 - wall + hum, wy, wall, wh);
+    if (this.hum > 0) { g.strokeStyle = `rgba(120,180,255,${Math.min(1, this.hum)})`; g.lineWidth = 2.5; for (let i = 0; i < 3; i++) { g.beginPath(); for (let k = 0; k <= 12; k++) g.lineTo(x0 + 6 + k * 3, wy + wh * (0.25 + i * 0.25) + Math.sin(k + this.t * 20) * 2); g.stroke(); } }
+    // lamp glow
+    const lx = x0 + (x1 - x0) * 0.15;
+    const lg = g.createRadialGradient(lx, top + H * 0.12, 2, lx, top + H * 0.12, H * 0.16); lg.addColorStop(0, 'rgba(255,220,140,.6)'); lg.addColorStop(1, 'rgba(255,220,140,0)');
+    g.fillStyle = lg; g.fillRect(x0, top, x1 - x0, gr - top);
+    g.strokeStyle = '#8a6a4a'; g.lineWidth = 3; g.beginPath(); g.moveTo(lx, gr - 10); g.lineTo(lx, top + H * 0.13); g.stroke();
+    g.fillStyle = '#ffd99a'; g.beginPath(); g.moveTo(lx - 16, top + H * 0.13); g.lineTo(lx + 16, top + H * 0.13); g.lineTo(lx + 10, top + H * 0.09); g.lineTo(lx - 10, top + H * 0.09); g.fill();
+    // sound meter on the wall: outside bars (pale) vs inside bars (lit)
+    const mx = x0 + (x1 - x0) * 0.62, my = top + H * 0.05, bw = 10, bh = H * 0.018;
+    g.fillStyle = 'rgba(0,0,0,.12)'; roundRect(g, mx - 10, my - 8, bw * 5 + 32, bh * 5 + 26, 10); g.fill();
+    g.font = `${H * 0.03}px sans-serif`; g.textBaseline = 'top'; g.fillText(this.muffs ? '🎧' : '🔈', mx - 6, my + bh * 5 - H * 0.03);
+    for (let i = 0; i < 5; i++) {
+      const on = this.meter * 5 > i, wasOut = (this.meterOut || 0) * 5 > i && this.meter > 0.02;
+      g.fillStyle = on ? ['#7ed957', '#7ed957', '#ffd23f', '#ffb020', '#ff9a3c'][i] : wasOut ? 'rgba(255,255,255,.7)' : 'rgba(255,255,255,.35)';
+      const h = bh * (i + 1);
+      g.fillRect(mx + 22 + i * (bw + 3), my + bh * 5 - h + 10, bw, h);
+    }
+    // sofa
+    const sx = x0 + (x1 - x0) * 0.25, sw = (x1 - x0) * 0.38, sy = gr - 10;
+    g.fillStyle = '#ff8fb8'; roundRect(g, sx, sy - H * 0.09, sw, H * 0.06, 10); g.fill();
+    g.fillStyle = '#ff6b9a'; roundRect(g, sx - 10, sy - H * 0.05, sw + 20, H * 0.05, 10); g.fill();
+    // little table + cocoa
+    const tx = sx + sw + 14;
+    g.fillStyle = '#a8784a'; g.fillRect(tx, sy - H * 0.05, 30, 6); g.fillRect(tx + 12, sy - H * 0.05, 6, H * 0.05);
+    this.drawAvatar(g);
+    this.drawCat(g);
+  }
+  drawAvatar(g) {
+    const H = this.H, a = this.avatarPos();
+    const prof = this.app.profile?.avatar || {};
+    const sway = Math.sin(this.t * 1.5) * 2;
+    const x = a.x + sway, y = a.y;
+    const s = H * 0.032;
+    // body (sitting)
+    g.fillStyle = prof.shirt || '#2bb5a8'; g.fillRect(x - s, y - s * 3.4, s * 2, s * 2.2);
+    g.fillStyle = prof.pants || '#3a4a8a'; g.fillRect(x - s, y - s * 1.3, s * 2.6, s * 0.9);
+    // head (plain: dot eyes only)
+    const hy = y - s * 5.2;
+    g.fillStyle = prof.skin || '#f2c79a'; g.fillRect(x - s * 0.95, hy, s * 1.9, s * 1.9);
+    g.fillStyle = prof.hair || '#5a3a20'; g.fillRect(x - s * 1.0, hy - s * 0.25, s * 2, s * 0.55);
+    const look = this.reaction === 'window' ? -s * 0.35 : 0;
+    g.fillStyle = '#1a1a1a'; circle(g, x - s * 0.4 + look, hy + s * 0.95, s * 0.13); g.fill(); circle(g, x + s * 0.4 + look, hy + s * 0.95, s * 0.13); g.fill();
+    // arms + reactions
+    g.strokeStyle = prof.shirt || '#2bb5a8'; g.lineWidth = s * 0.6; g.lineCap = 'round';
+    const r = this.reaction, k = this.reactT > 0 ? Math.min(1, (2.4 - this.reactT) * 3, this.reactT * 3) : 0;
+    g.beginPath(); g.moveTo(x + s * 0.8, y - s * 3);
+    let mug = { x: this.hx0 + (this.hx1 - this.hx0) * 0.25 + (this.hx1 - this.hx0) * 0.38 + 28, y: y - H * 0.06 };
+    if (r === 'cocoa') { const hx = x + s * 1.2 - k * s * 0.6, hyy = y - s * 2.4 - k * s * 1.9; g.lineTo(hx, hyy); mug = { x: hx, y: hyy - s * 0.5 }; }
+    else if (r === 'cat') { const c = this.catPos(); g.lineTo(x + s * 1.6 + k * (c.x - x - s * 2.4), y - s * 2.2 + k * (c.y - y + s * 1.2)); }
+    else if (r === 'window') { g.lineTo(x - s * 0.4, y - s * 5.2 + Math.sin(this.t * 10) * s * 0.4); }
+    else g.lineTo(x + s * 1.4, y - s * 2);
+    g.stroke();
+    g.beginPath(); g.moveTo(x - s * 0.8, y - s * 3); g.lineTo(x - s * 1.3, y - s * 1.9); g.stroke(); g.lineCap = 'butt';
+    // cocoa mug
+    g.fillStyle = '#ffffff'; g.fillRect(mug.x - s * 0.35, mug.y - s * 0.6, s * 0.7, s * 0.6);
+    g.fillStyle = '#7a4a2a'; g.fillRect(mug.x - s * 0.3, mug.y - s * 0.6, s * 0.6, s * 0.15);
+    if (r === 'cocoa' && k > 0.5) { g.strokeStyle = 'rgba(255,255,255,.7)'; g.lineWidth = 2; for (let i = 0; i < 2; i++) { g.beginPath(); g.moveTo(mug.x - 3 + i * 6, mug.y - s * 0.7); g.quadraticCurveTo(mug.x + 4 + i * 6, mug.y - s * 1.1, mug.x - 2 + i * 6, mug.y - s * 1.5); g.stroke(); } }
+    // earmuffs
+    if (this.muffs) {
+      g.strokeStyle = '#ff6b8a'; g.lineWidth = s * 0.3; g.beginPath(); g.arc(x, hy + s * 0.8, s * 1.15, Math.PI * 1.05, Math.PI * 1.95); g.stroke();
+      g.fillStyle = '#ff8fb8'; circle(g, x - s * 1.1, hy + s * 1.0, s * 0.55); g.fill(); circle(g, x + s * 1.1, hy + s * 1.0, s * 0.55); g.fill();
+      g.fillStyle = '#ffffff'; circle(g, x - s * 1.1, hy + s * 1.0, s * 0.3); g.fill(); circle(g, x + s * 1.1, hy + s * 1.0, s * 0.3); g.fill();
+    }
+  }
+  drawCat(g) {
+    const H = this.H, c = this.catPos(), s = H * 0.022;
+    const happy = this.catPet > 0;
+    g.fillStyle = '#f0a050';
+    g.beginPath(); g.ellipse(c.x, c.y, s * 1.6, s * 1.0, 0, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.ellipse(c.x - s * 1.5, c.y - s * 0.9, s * 0.9, s * 0.8, 0, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.moveTo(c.x - s * 2.2, c.y - s * 1.4); g.lineTo(c.x - s * 1.9, c.y - s * 2.3); g.lineTo(c.x - s * 1.6, c.y - s * 1.5); g.fill();
+    g.beginPath(); g.moveTo(c.x - s * 1.4, c.y - s * 1.5); g.lineTo(c.x - s * 1.1, c.y - s * 2.3); g.lineTo(c.x - s * 0.8, c.y - s * 1.3); g.fill();
+    g.fillStyle = '#1a1a1a'; circle(g, c.x - s * 1.8, c.y - s * 0.95, s * 0.12); g.fill(); circle(g, c.x - s * 1.25, c.y - s * 0.95, s * 0.12); g.fill();
+    g.strokeStyle = '#f0a050'; g.lineWidth = s * 0.45; g.lineCap = 'round';
+    const sw = Math.sin(this.t * (happy ? 8 : 2)) * (happy ? 0.6 : 0.3);
+    g.beginPath(); g.moveTo(c.x + s * 1.4, c.y); g.quadraticCurveTo(c.x + s * 2.4, c.y - s * 0.4, c.x + s * 2.2 + Math.sin(sw) * s, c.y - s * 1.6); g.stroke(); g.lineCap = 'butt';
+    if (happy) { g.font = `${s * 1.4}px sans-serif`; g.globalAlpha = Math.min(1, this.catPet); g.fillText('💛', c.x - s * 0.5, c.y - s * 2.8 - (1.6 - this.catPet) * s * 2); g.globalAlpha = 1; }
+  }
+
+  persist() {}
+  resize2() {}
+  dispose() {
+    this.finished = true;
+    removeEventListener('resize', this.onResize);
+    this.el.remove();
+    window.__storm = null;
+  }
+}
+
+function circle(g, x, y, r) { g.beginPath(); g.arc(x, y, Math.max(0.1, r), 0, Math.PI * 2); }
+function star(g, x, y, r) { g.beginPath(); for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2, rr = i % 2 ? r * 0.4 : r; g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } g.closePath(); }
+function roundRect(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+function mix(a, b, k) { const A = new THREE.Color(a), B = new THREE.Color(b); return '#' + A.lerp(B, clamp(k, 0, 1)).getHexString(); }

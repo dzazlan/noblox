@@ -94,3 +94,10 @@ _Last updated: 12 Dec 2026_
 - Mini-games are HTML overlays (`#cmini`) that pause the shift; "Do it later" closes them without penalty.
 - Gentle rules: no deaths, no chasing monsters. Mistakes count as "little mix-ups" and only affect stars.
 - Test: `tests/clinictest.mjs` — 18 checks (desk, check-in, walking to rooms, scan, wrong/right item, shelves, turning away pretenders, photo/camera, shooing, all 3 mini-games, cocoa, shift end + save, shop, reload, shift-2 unlocks).
+
+## Storm Maker (2026-12-13)
+- `src/storm/storm.js`: StormGame (kind 'storm') draws on its own full-screen 2D canvas (`#storm`) over an empty 3D scene; the joystick HUD is hidden. Pointer events only; big buttons (🌈, 🎧, hold-to-exit 🏠).
+- Design choices (from the parent): no text popups, no voice lines; no lightning tower or bolts near buildings — clouds over land flash from the inside (sheet lightning), bolts only far out over the sea; visual stepping stones instead of counting; the avatar reacts calmly (cocoa / pet cat / look out the window).
+- Thunder is synthesised (filtered noise): volume and brightness depend on distance; walls ×0.6 and earmuffs ×0.4 plus a lower filter. Max gain kept gentle.
+- Avatar and cat are plain (dot eyes only). Nothing is saved; it's free play.
+- Test: `tests/stormtest.mjs` — 11 checks.
