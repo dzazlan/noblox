@@ -60,6 +60,7 @@ class App {
 
     this.buildHubScene();
     this.showHub();
+    if (import.meta.env.VITE_START === 'storm') this.startStorm();
     addEventListener('resize', () => this.resize());
     // iOS: stop pinch-zoom & double-tap zoom
     document.addEventListener('gesturestart', e => e.preventDefault());
@@ -190,13 +191,13 @@ class App {
             <span class="btn play" style="display:inline-block">▶ Play</span>
           </button>
         </div>
-        <div class="row" style="margin-top:14px">
+        ${import.meta.env.VITE_STORM ? `<div class="row" style="margin-top:14px">
           <button class="gamecard storm" data-a="storm">
             <h2>🌩️ Storm Maker</h2>
             <p>Rub the clouds, make the flash, and watch the sound travel to a cosy house. Learn how thunder works — and make thunder beats! 🥁</p>
             <span class="btn play" style="display:inline-block">▶ Play</span>
           </button>
-        </div>
+        </div>` : ''}
         <div class="row" style="margin-top:14px">
           <button class="gamecard clinic" data-a="clinic">
             <h2>🐾 Pawprint Clinic</h2>

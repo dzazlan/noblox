@@ -249,8 +249,9 @@ button[disabled] { opacity: .5; }
 #storm .chips span small { font: 800 11px system-ui, sans-serif; color: #1a2a40; }
 #storm .chips span.done { opacity: .9; background: rgba(126,217,87,.5); }
 #storm .chips span.on { opacity: 1; background: #ffe066; transform: scale(1.12); }
-#storm .sctl { position: absolute; left: calc(14px + var(--safe-l)); top: calc(96px + var(--safe-t)); display: flex; flex-direction: column; gap: 34px; }
+#storm .sctl { position: absolute; left: calc(14px + var(--safe-l)); top: calc(90px + var(--safe-t)); display: flex; flex-direction: column; gap: 30px; }
 #storm .sbtn.ctl { position: relative; width: 72px; height: 72px; font-size: 36px; background: #fff; }
 #storm .sbtn.ctl.on { background: #ffd23f; }
 #storm .sbtn.ctl.words.on { background: #c8f0ff; }
 #storm .sbtn.band small { bottom: -22px; }
+#storm .sbtn.ctl.stormc.on { background: #c8d0e8; }
