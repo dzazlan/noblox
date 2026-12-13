@@ -191,13 +191,13 @@ class App {
             <span class="btn play" style="display:inline-block">▶ Play</span>
           </button>
         </div>
-        ${import.meta.env.VITE_STORM ? `<div class="row" style="margin-top:14px">
+        <div class="row" style="margin-top:14px">
           <button class="gamecard storm" data-a="storm">
-            <h2>🌩️ Storm Maker</h2>
-            <p>Rub the clouds, make the flash, and watch the sound travel to a cosy house. Learn how thunder works — and make thunder beats! 🥁</p>
+            <h2>☁️ How Clouds Work</h2>
+            <p>Play with clouds, watch the rain cycle, and learn how thunder works from a cosy house. Make thunder beats too! 🥁</p>
             <span class="btn play" style="display:inline-block">▶ Play</span>
           </button>
-        </div>` : ''}
+        </div>
         <div class="row" style="margin-top:14px">
           <button class="gamecard clinic" data-a="clinic">
             <h2>🐾 Pawprint Clinic</h2>

@@ -112,13 +112,12 @@ A cosy evening shift at an animal clinic — an original, kid-friendly take on t
 - **Extras:** shoo out pretenders that sneak in, mop up puddles, find the lost kitten, help 🚑 ambulance patients (shift 4+) quickly for double coins, and drink ☕ cocoa when you get sleepy.
 - **Between shifts:** stars, coins, a shop with upgrades (quick scanner, roller shoes, comfy chairs, big cocoa mug, lucky bell) and uniforms. Shifts keep going with a few more patients each time.
 
-## 🌩️ Storm Maker (for little ones)
-A gentle sandbox to help a young child get comfortable with thunder by seeing how it works and being in control of it.
-- **Rub or drag a cloud** → ice bits bump around inside and sparkles fill it up. When it's full it says **"Full! Tap me ⚡"** and waits — he decides when it flashes.
-- **The flash:** clouds over land glow and flash from the inside with little sparks; a cloud dragged far out over the sea sends a distant bolt into the water. No lightning near buildings.
-- **Story steps:** five chips at the top light up in order — ✨ Sparkles → ⚡ Flash → 💨 Air puff → 〰️ Sound travels → 🏠 Reaches home — with a short, simple sentence for each step.
-- **Sound steps:** rings roll out and stepping stones light up one by one, so he can see the gap between the flash and the boom.
-- **The cosy house:** the window just hums; his avatar sips cocoa, pets the cat or waves. The sound meter shows how much quieter it is inside.
-- **His controls:** 🐢 slow motion, 🔈/🔉/🔊 loudness (soft / medium / big), 🎧 earmuffs (or tap the avatar), 📖 words on/off, 🌈 clear sky, tap the sky for a new cloud, tap the cat. Labels show "Rub me!", sparkle %, and "far away / close to the house / over the sea" while dragging.
-- **🥁 Beat mode:** five drum clouds — Crackle, Rumble, BOOM, Rain and the Ting sun — each with its sky effect. A light hops along 8 beat stones; whatever he taps goes on that stone and keeps playing round and round. Tap a stone to clear it; 🌈 clears the beat; 🐢 slows the beat.
-- **Hold 🏠** to leave (a quick tap doesn't exit).
+## ☁️ How Clouds Work (for little ones)
+A gentle sandbox to help a young child feel comfortable with clouds, rain and thunder — by seeing how they work and being in control. Simple captions explain each step.
+- **Everyday clouds (the water cycle):** over the sea, tiny bits of water float up (evaporation) and the cloud grows bigger and darker; when it's full it rains, then shrinks again. Rain makes the flowers grow. Rubbing a full cloud squeezes the rain out. Tap a cloud to turn it into a fish, plane, turtle, heart or bunny.
+- **Clear message:** dark clouds and rain clouds are labelled "no thunder" and the captions say so every time — most clouds, even dark ones, never make thunder.
+- **The storm cloud (optional, ⛈️ button):** looks like a normal cloud. Rub it to fill it with sparkles; it waits for a tap, then flashes **inside itself, up in the sky** (nothing ever comes down). Story chips ✨⚡💨〰️🏠 light up as the air puffs and the sound walks along the stepping stones to the cosy house, where the avatar sips cocoa or pets the cat.
+- **Every storm passes:** after two flashes (or ~25 s) the storm cloud drifts away by itself, a rainbow shows, and the captions remind him storms go away quickly.
+- **His controls:** 🐢 slow motion, 🔈/🔉/🔊 loudness, 🎧 earmuffs, 📖 words on/off, ⛈️ storm cloud on/off, ☁️ remove clouds, 🔄 start over, drag a cloud off the side to send it away, 🌈 clear sky.
+- **🥁 Beat mode:** five drum clouds (Crackle, Rumble, BOOM, Rain, Ting sun) and 8 beat stones that loop whatever he taps.
+- **Hold 🏠** to leave.

@@ -1,4 +1,4 @@
-// Storm Maker – a toddler sandbox for getting comfortable with thunder.
+// How Clouds Work – a gentle sandbox for getting comfortable with clouds, rain and thunder.
 // Rub the storm cloud → it fills with sparkles → it glows and flashes from the inside (only ever
 // up in the sky) → the air puffs → sound rings roll across glowing
 // stepping stones → when they reach the cosy house the avatar sips cocoa or
@@ -268,7 +268,7 @@ export class StormGame {
   startOver() {
     if (this.mode === 'band') this.setMode('storm');
     this.clouds = []; this.drops = []; this.vapor = []; this.toldVapor = false; this.waves = []; this.bolts = []; this.puffs = []; this.pointers.clear();
-    this.stormCloud = null; this.clear = false; this.rainbow = 0; this.meter = 0; this.reaction = null; this.bloomed = false;
+    this.stormCloud = null; this.clear = false; this.rainbow = 0; this.passedT = 0; this.passBow = 0; this.meter = 0; this.reaction = null; this.bloomed = false;
     this.steps = this.steps.map(() => []);
     for (const f of this.flowers) f.grow = 0.15;
     for (let i = 0; i < 2; i++) this.addCloud(this.W * (0.2 + i * 0.3), this.H * (0.29 + i * 0.04));
@@ -278,6 +278,15 @@ export class StormGame {
     el.querySelector('.loud').innerHTML = '🔉<small>Medium</small>';
     el.querySelectorAll('.chips span').forEach(ch => ch.classList.remove('on', 'done'));
     this.caption('Fresh start! ☁️ Move a cloud over the sea to fill it with water, or tap it to make a shape.', -1, true);
+  }
+  /** Every storm passes: the storm cloud drifts away, the sky stays sunny, and a rainbow shows. */
+  passStorm() {
+    const c = this.stormCloud; if (!c || c.leaving) return;
+    c.leaving = true; c.passing = true; c.held = false; c.charge = 0; c.tx = this.W + c.r * 3;
+    this.stormCloud = null; this.el.querySelector('.stormc').classList.remove('on');
+    for (const [id, st] of this.pointers) if (st.c === c) this.pointers.delete(id);
+    this.caption('The storm is passing… 🌤️ Storms always go away, and they go away quickly!', -1, true);
+    this.passedT = 0.01;
   }
   toggleStormCloud() {
     const b = this.el.querySelector('.stormc');
@@ -311,7 +320,7 @@ export class StormGame {
 
   // ---------------------------------------------------------------- lightning & thunder
   strike(c) {
-    c.striking = 0.5; c.glow = 0.6; this.strikes++;
+    c.striking = 0.5; c.glow = 0.6; this.strikes++; c.flashes = (c.flashes || 0) + 1;
     // the cloud only lights up from the inside, with little sparks jumping about — nothing comes down
     c.sparks = Array.from({ length: 7 }, () => ({ a: rnd(-1, 1), b: rnd(-0.5, 0.5), c: rnd(-1, 1), d: rnd(-0.5, 0.5) }));
     for (let i = 0; i < 4; i++) this.puffs.push({ x: c.x + rnd(-0.8, 0.8) * c.r, y: c.y + rnd(-0.3, 0.3) * c.r, life: 0.5 });
@@ -338,6 +347,9 @@ export class StormGame {
       ? 'The sound reached the house. 🏠 It came from far away, so it is just a soft rumble.'
       : 'The sound reached the house. 🏠 Thunder is only sound. It can\'t hurt you. You are cosy inside.', 4, true);
     if (this.muffs) this.caption('Look at the meter: with earmuffs, it is even quieter inside. 🎧', 4);
+    const sc = this.stormCloud;
+    if (sc && sc.flashes >= 2) this.passStorm();
+    else this.caption('Storms don\'t stay long. This one will float away soon. ⏳', -1);
     const reactions = ['cocoa', 'cat', 'window'];
     this.reaction = reactions[this.reactCycle++ % 3]; this.reactT = 2.4;
     if (this.reaction === 'cat') this.catPet = 1.6;
@@ -404,6 +416,16 @@ export class StormGame {
       }
       if (c.storm && c.charge > 0.25 && c.rainT <= 0 && !c.leaving) { c.rainT = 0.05; this.drops.push({ x: c.x + rnd(-c.r, c.r), y: c.y + c.r * 0.5, v: this.H * 0.9 }); }
     }
+    if (this.stormCloud) { const sc = this.stormCloud; sc.age = (sc.age || 0) + dt; if (sc.age > 25 && !sc.striking && !this.waves.some(w => !w.arrived)) this.passStorm(); }
+    if (this.passedT) {
+      this.passedT += dt;
+      if (this.passedT > 2.5 && !this.clouds.some(c => c.passing)) {
+        this.passedT = 0; this.passBow = 4;
+        this.caption('All gone! ☀️🌈 See? Storms pass quickly, and the sun comes back.', -1);
+        this.sound.tone(784, 0.15, { type: 'sine', vol: 0.07 }); this.sound.tone(1046, 0.2, { type: 'sine', vol: 0.07, delay: 0.15 });
+      }
+    }
+    if (this.passBow > 0) { this.passBow -= dt; this.rainbow = Math.min(1, this.passBow, this.rainbow + dt); }
     this.clouds = this.clouds.filter(c => !(c.leaving && (c.x < -c.r * 2.5 || c.x > this.W + c.r * 2.5)));
     for (const c of this.clouds) if (c.shape) c.morph = Math.min(1, (c.morph || 0) + dt * 2.5);
     for (const v of this.vapor) { v.y += (v.ty - v.y) * Math.min(1, dt * 1.2) - dt * 20; v.life -= dt * 0.7; }
@@ -431,7 +453,7 @@ export class StormGame {
     this.catPet = Math.max(0, this.catPet - dt);
     if (this.mode === 'storm') {
       if (this.clear && this.clouds.length === 0) this.rainbow = Math.min(1, this.rainbow + dt * 0.6);
-      else if (!this.clear) this.rainbow = Math.max(0, this.rainbow - dt);
+      else if (!this.clear && !(this.passBow > 0)) this.rainbow = Math.max(0, this.rainbow - dt);
     }
     this.draw();
   }
@@ -561,7 +583,7 @@ export class StormGame {
             : c.water > 0.6 ? 'Dark rain cloud · no thunder'
             : c.x < this.shore && c.water < 1 ? `Collecting water 💧 ${Math.round(c.water * 100)}%`
             : c.water > 0.3 ? 'Full of water · rub to squeeze' : 'Take me over the sea 🌊 · tap for shapes')
-          : c.charge >= 1 ? 'Full! Tap me ⚡' : c.held ? `Storm cloud · ${where}` : c.charge > 0.05 ? `Sparkles: ${Math.round(c.charge * 100)}%` : 'Storm cloud · rub me';
+          : c.charge >= 1 ? 'Full! Tap me ⚡' : c.flashes ? 'Storm cloud · passing soon ⏳' : c.held ? `Storm cloud · ${where}` : c.charge > 0.05 ? `Sparkles: ${Math.round(c.charge * 100)}%` : 'Storm cloud · rub me';
         this.tag(g, label, c.x, c.y + c.r * (c.storm ? 1.0 : 0.85 + c.water * 0.45), c.charge >= 1 ? 'rgba(255,224,102,.95)' : 'rgba(255,255,255,.88)');
       }
     } else {

@@ -95,7 +95,7 @@ _Last updated: 12 Dec 2026_
 - Gentle rules: no deaths, no chasing monsters. Mistakes count as "little mix-ups" and only affect stars.
 - Test: `tests/clinictest.mjs` — 18 checks (desk, check-in, walking to rooms, scan, wrong/right item, shelves, turning away pretenders, photo/camera, shooing, all 3 mini-games, cocoa, shift end + save, shop, reload, shift-2 unlocks).
 
-## Storm Maker (2026-12-13)
+## How Clouds Work (2026-12-13, first called Storm Maker)
 - `src/storm/storm.js`: StormGame (kind 'storm') draws on its own full-screen 2D canvas (`#storm`) over an empty 3D scene; the joystick HUD is hidden. Pointer events only; big buttons.
 - Parent decisions: no voice lines or recordings; no lightning tower or bolts near buildings (clouds over land flash from the inside, bolts only far out over the sea); stepping stones instead of counting; calm avatar reactions; simple captions + story chips explain each step; the child controls when a full cloud flashes, slow motion, loudness, earmuffs and words on/off.
 - Captions are queued (`caption(text, chip, now)`) so each sentence stays up long enough to read (longer in slow motion).
