@@ -113,10 +113,12 @@ A cosy evening shift at an animal clinic — an original, kid-friendly take on t
 - **Between shifts:** stars, coins, a shop with upgrades (quick scanner, roller shoes, comfy chairs, big cocoa mug, lucky bell) and uniforms. Shifts keep going with a few more patients each time.
 
 ## 🌩️ Storm Maker (for little ones)
-A gentle sandbox to help a toddler get comfortable with thunder. No words, no voices, no scary parts — just cause and effect.
-- **Rub or drag a cloud** → ice bits bump around inside and sparkles fill it up → the cloud **glows and flashes from the inside** with little sparks. A cloud dragged far out over the sea sends a distant bolt into the water.
-- **The air puffs → sound rings roll out** and **stepping stones light up one by one** between the flash and the house, so he can *see* the gap between flash and boom.
-- **The cosy house:** when the rings arrive the window just hums. His avatar sips cocoa, pets the cat or waves at the window. A meter on the wall shows how much quieter it is inside.
-- **🎧 Earmuffs** (big button, or tap the avatar) make it even quieter inside — a real coping tool he can ask for.
-- **Tap the sky** for a new cloud, **tap the cat** to make it happy, **one giant 🌈 button** clears the sky. Rain makes the flowers grow.
-- **Hold 🏠** to leave (a quick tap doesn't exit, so little fingers can't leave by accident).
+A gentle sandbox to help a young child get comfortable with thunder by seeing how it works and being in control of it.
+- **Rub or drag a cloud** → ice bits bump around inside and sparkles fill it up. When it's full it says **"Full! Tap me ⚡"** and waits — he decides when it flashes.
+- **The flash:** clouds over land glow and flash from the inside with little sparks; a cloud dragged far out over the sea sends a distant bolt into the water. No lightning near buildings.
+- **Story steps:** five chips at the top light up in order — ✨ Sparkles → ⚡ Flash → 💨 Air puff → 〰️ Sound travels → 🏠 Reaches home — with a short, simple sentence for each step.
+- **Sound steps:** rings roll out and stepping stones light up one by one, so he can see the gap between the flash and the boom.
+- **The cosy house:** the window just hums; his avatar sips cocoa, pets the cat or waves. The sound meter shows how much quieter it is inside.
+- **His controls:** 🐢 slow motion, 🔈/🔉/🔊 loudness (soft / medium / big), 🎧 earmuffs (or tap the avatar), 📖 words on/off, 🌈 clear sky, tap the sky for a new cloud, tap the cat. Labels show "Rub me!", sparkle %, and "far away / close to the house / over the sea" while dragging.
+- **🥁 Beat mode:** five drum clouds — Crackle, Rumble, BOOM, Rain and the Ting sun — each with its sky effect. A light hops along 8 beat stones; whatever he taps goes on that stone and keeps playing round and round. Tap a stone to clear it; 🌈 clears the beat; 🐢 slows the beat.
+- **Hold 🏠** to leave (a quick tap doesn't exit).

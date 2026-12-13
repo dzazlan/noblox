@@ -193,7 +193,7 @@ class App {
         <div class="row" style="margin-top:14px">
           <button class="gamecard storm" data-a="storm">
             <h2>🌩️ Storm Maker</h2>
-            <p>For little ones: rub the clouds, see the flash, watch the rumble roll to a cosy house. Learn that thunder is just sound.</p>
+            <p>Rub the clouds, make the flash, and watch the sound travel to a cosy house. Learn how thunder works — and make thunder beats! 🥁</p>
             <span class="btn play" style="display:inline-block">▶ Play</span>
           </button>
         </div>
