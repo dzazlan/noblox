@@ -12,6 +12,8 @@ import { Net, cleanName } from './net/net.js';
 import { ClinicGame } from './clinic/clinic.js';
 import { StormGame } from './storm/storm.js';
 import { PaintGame } from './paint/paint.js';
+import { FlightGame } from './flight/flight.js';
+import { AIRPORTS as F_AP, AIRCRAFT as F_AC, LIVERIES as F_LIV, CATEGORIES as F_CAT, fits as fFits } from './flight/data.js';
 import { MAX_LEVEL as PAINT_MAX, CHAPTERS as PAINT_CH } from './paint/gen.js';
 import { newClinicState, UPGRADES as CUP, UNIFORMS, shiftConfig, ROOMS as CROOMS } from './clinic/data.js';
 import { CROPS, RARITY, GEAR, PETS, BED_PRICES, START as GSTART, MAX_BEDS, crop as cropOf, fruitValue, fruitLabel } from './garden/data.js';
@@ -57,6 +59,7 @@ class App {
     this.clinicState = await load('clinic', null);
     this.paintState = await load('paint', null) || { unlocked: 1, stars: {} };
     this.paintState.chapters = this.paintState.chapters || {};
+    this.flightLog = await load('flight', null) || { flights: 0, landings: 0, butter: 0, visited: [] };
     this.runs = {};
     for (const c of CHAPTERS) this.runs[c.id] = await load('run:' + c.id, null);
     this.applySettings();
@@ -196,6 +199,14 @@ class App {
           </button>
         </div>
         <div class="row" style="margin-top:14px">
+          <button class="gamecard flight" data-a="flight">
+            <h2>✈️ Sky Islands</h2>
+            <p>Be a pilot! Pick an airport and a plane, start the engine, take off, and fly between the islands. Land gently for ⭐⭐⭐.</p>
+            <p style="margin-top:6px;font-size:14px">${this.flightLog.landings ? `🛬 ${this.flightLog.landings} landings · 🗺️ ${this.flightLog.visited.length}/${F_AP.length} airports` : 'New!'}</p>
+            <span class="btn play" style="display:inline-block">▶ Play</span>
+          </button>
+        </div>
+        <div class="row" style="margin-top:14px">
           <button class="gamecard paint" data-a="paint">
             <h2>🎨 Paint Pals</h2>
             <p>Paint the grey maze back to colour! Open colour doors, hide by your colour from Smudge, and find every brush.</p>
@@ -231,6 +242,7 @@ class App {
       clinic: () => this.showClinicStart(),
       storm: () => this.startStorm(),
       paint: () => this.showPaintMenu(),
+      flight: () => this.showAirports(),
       avatar: () => this.showAvatar(),
       parents: () => this.showParentGate(),
     });
@@ -322,6 +334,7 @@ class App {
         this.gardenState = null; remove('garden');
         this.clinicState = null; remove('clinic');
         this.paintState = { unlocked: 1, stars: {}, chapters: {} }; remove('paint');
+        this.flightLog = { flights: 0, landings: 0, butter: 0, visited: [] }; remove('flight');
         this.profile.avatar.crown = false; this.saveProfile(); this.refreshHubAvatar(); this.showParents();
       }),
     });
@@ -349,7 +362,7 @@ class App {
     g.paused = !g.paused;
     if (g.paused) {
       if (document.exitPointerLock) document.exitPointerLock();
-      if (g.kind === 'garden') this.showGardenPause(); else if (g.kind === 'clinic') this.showClinicPause(); else if (g.kind === 'paint') this.showPaintPause(); else this.showPause();
+      if (g.kind === 'garden') this.showGardenPause(); else if (g.kind === 'clinic') this.showClinicPause(); else if (g.kind === 'paint') this.showPaintPause(); else if (g.kind === 'flight') this.showFlightPause(); else this.showPause();
     } else { this.gardenPauseOpen = false; this.clearScreens(); this.input.reset(); }
   }
 
@@ -399,6 +412,81 @@ class App {
       <div class="row"><button class="btn" data-a="go">▶ Start shift</button><button class="btn yellow" data-a="shop">🛍️ Clinic shop</button>${n > 1 ? '<button class="btn alt small" data-a="how">❓ How to play</button>' : ''}<button class="btn alt small" data-a="home">🏠 Home</button></div>
     </div></div>`, { go: () => this.startClinic(), shop: () => this.showClinicShop(), how: () => this.showClinicHelp(), home: () => this.showHub() });
   }
+  // ------------------------------------------------------------------ Sky Islands
+  saveFlight(lb) { this.flightLog = lb; save('flight', JSON.parse(JSON.stringify(lb))); }
+  showAirports() {
+    if (this.game) { this.game.dispose(); this.game = null; }
+    const icon = { large: '🛫', medium: '🛬', small: '🛩️', water: '🌊', heli: '🚁' };
+    const sizeName = { large: 'Big airport — every plane', medium: 'Medium airport', small: 'Small airstrip', water: 'Seaplane base (water)', heli: 'Heliport on the volcano' };
+    const lb = this.flightLog;
+    const cards = F_AP.map(ap => `<button class="apcard" data-a="ap" data-v="${ap.id}"><span class="em">${icon[ap.size]}</span><b>${ap.name}</b><small>${ap.id} · ${sizeName[ap.size]}${ap.len ? ` · ${ap.len} m runway` : ''}</small>${lb.visited.includes(ap.id) ? '<i>✅ visited</i>' : ''}</button>`).join('');
+    this.screen(`<div class="screen dim fadein"><div class="panel flightpanel">
+      <h2>✈️ Sky Islands — choose an airport</h2>
+      <p>🛬 ${lb.landings} landings · ⭐ ${lb.butter} butter landings · 🗺️ ${lb.visited.length}/${F_AP.length} airports visited</p>
+      <div class="apgrid">${cards}</div>
+      <div class="row"><button class="btn alt small" data-a="how">❓ How to fly</button><button class="btn alt small" data-a="home">🏠 Home</button></div>
+    </div></div>`, { ap: v => this.showHangar(v), how: () => this.showFlightHelp(), home: () => this.showHub() });
+  }
+  showHangar(apId, cat, acId, livId) {
+    const ap = F_AP.find(a => a.id === apId);
+    const usable = F_AC.filter(a => fFits(a, ap));
+    const cats = F_CAT.filter(c => usable.some(a => a.cat === c));
+    cat = cat && cats.includes(cat) ? cat : cats[0];
+    const list = usable.filter(a => a.cat === cat);
+    acId = acId && list.some(a => a.id === acId) ? acId : list[0].id;
+    livId = livId || 'sky';
+    const ac = F_AC.find(a => a.id === acId);
+    const blocked = F_AC.filter(a => !fFits(a, ap)).map(a => a.name);
+    this.screen(`<div class="screen dim fadein"><div class="panel flightpanel">
+      <h2>🛠️ Hangar — ${ap.short}</h2>
+      <div class="cattabs">${cats.map(c => `<button class="ctab ${c === cat ? 'on' : ''}" data-a="cat" data-v="${c}">${c}</button>`).join('')}</div>
+      <div class="acrow">${list.map(a => `<button class="accard ${a.id === acId ? 'on' : ''}" data-a="ac" data-v="${a.id}"><span class="em">${a.emoji}</span><b>${a.name}</b><small>${a.desc}</small><i>${a.kind === 'heli' ? 'Helicopter' : `${a.seats} seats · needs ${a.minRunway || 0} m`}</i></button>`).join('')}</div>
+      <div class="field"><label>Livery</label><div class="livrow">${F_LIV.map(l => `<button class="liv ${l.id === livId ? 'on' : ''}" data-a="liv" data-v="${l.id}" style="background:linear-gradient(135deg, ${l.body} 0 45%, ${l.stripe} 45% 70%, ${l.tail} 70%)"><small>${l.name}</small></button>`).join('')}</div></div>
+      ${blocked.length ? `<p class="note">Too big for this airport: ${blocked.join(', ')}. Try Coral Bay International for every plane.</p>` : ''}
+      <div class="row"><button class="btn" data-a="go">✈️ Spawn ${ac.name}</button><button class="btn alt small" data-a="back">◀ Airports</button></div>
+    </div></div>`, {
+      cat: v => this.showHangar(apId, v, null, livId), ac: v => this.showHangar(apId, cat, v, livId), liv: v => this.showHangar(apId, cat, acId, v),
+      go: () => this.startFlight({ airport: apId, aircraft: acId, livery: livId }), back: () => this.showAirports(),
+    });
+  }
+  showFlightHelp(back) {
+    this.screen(`<div class="screen dim fadein"><div class="panel">
+      <h2>❓ How to fly</h2>
+      <ul class="obj">
+        <li><b>1</b>Tap 🔑 <b>Engine</b>, then slide the <b>Throttle</b> (right side) up.</li>
+        <li><b>2</b>Steer on the ground with the stick (left). When the screen says so, pull the stick up to take off.</li>
+        <li><b>3</b>In the air: stick left/right to turn, up/down to climb or dive. Tap ⚙️ <b>Gear</b> to put the wheels up.</li>
+        <li><b>4</b>🅰️ <b>Alt hold</b> keeps your height. 🎥 changes the camera. Drag the screen to look around.</li>
+        <li><b>5</b>To land: line up with a runway, gear down ⚙️, flaps 2 🪶, slow down, and come down gently. Then hold 🛑 <b>Brake</b>.</li>
+        <li><b>6</b>Too steep, too fast, wheels up, or a plane in the water = a puff of smoke and you start again. Seaplanes can land on water!</li>
+        <li><b>7</b>Helicopter: throttle is up/down (50% hovers), stick moves you around, rudder buttons turn.</li>
+      </ul>
+      <button class="btn" data-a="back">◀ Back</button></div></div>`, { back: () => back ? back() : this.showAirports() });
+  }
+  startFlight(opts) {
+    this.clearScreens();
+    if (this.game) this.game.dispose();
+    this.input.reset(); this.input.enabled = true;
+    this.lastFlight = opts;
+    this.game = new FlightGame(this, { ...opts, logbook: this.flightLog });
+    this.ui.hud.classList.remove('hidden');
+    this.sound.unlock(); this.sound.ambience(false);
+  }
+  showFlightPause() {
+    const g = this.game, inv = !!this.profile.settings.flightInvert;
+    this.screen(`<div class="screen dim fadein"><div class="panel">
+      <h2>⏸ ${g.ac.emoji} ${g.ac.name}</h2>
+      <p>🛬 ${g.logbook.landings} landings · ⭐ ${g.logbook.butter} butter · ✈️ ${g.logbook.flights} flights between airports</p>
+      <div class="field"><label>Stick</label><div class="seg">
+        <button class="${inv ? '' : 'on'}" data-a="inv" data-v="0">Push up = climb</button><button class="${inv ? 'on' : ''}" data-a="inv" data-v="1">Push up = dive (like real planes)</button></div></div>
+      <div class="row"><button class="btn" data-a="resume">▶ Resume</button><button class="btn alt small" data-a="reset">↺ Back to ${g.ap.short}</button><button class="btn alt small" data-a="hangar">🛠️ Change plane</button><button class="btn alt small" data-a="airports">🗺️ Airports</button><button class="btn alt small" data-a="how">❓ How to fly</button></div>
+    </div></div>`, {
+      resume: () => this.togglePause(), inv: v => { this.profile.settings.flightInvert = v === '1'; this.saveProfile(); this.showFlightPause(); },
+      reset: () => { g.reset(); this.togglePause(); }, hangar: () => this.showHangar(g.ap.id, g.ac.cat, g.ac.id, g.liv.id), airports: () => this.showAirports(),
+      how: () => this.showFlightHelp(() => this.showFlightPause()),
+    });
+  }
+
   // ------------------------------------------------------------------ Paint Pals
   savePaint() { save('paint', JSON.parse(JSON.stringify(this.paintState))); }
   showPaintMenu() {

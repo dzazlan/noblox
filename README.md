@@ -131,3 +131,12 @@ An original, kid-friendly paint maze with story chapters like Cheddar Chase, an 
 - **Smudge 🩶** — a bold black stick figure with a blank round head who likes things grey. Hiding really works: while you're hidden it walks right past you. If it reaches you: a soft grey splat back to your last bucket; you keep your brushes.
 - **Find every brush 🖌️**, then the **rainbow exit 🌈**. Stars for no splats.
 - **🎲 Bonus mazes** — 40 extra generated mazes.
+
+## ✈️ Sky Islands
+An original island-hopping flight game in the spirit of Roblox flight sims (own islands, airports, aircraft designs and liveries).
+- **6 airports**: Coral Bay International (2.8 km runway, town, tower — every aircraft), Palm Key, Lighthouse Point, Turtle Island Strip (small), Lagoon Seaplane Base (water only), Volcano Peak Heliport. Bigger aircraft only spawn where the runway is long enough.
+- **Hangar** with categories (Airliners, Light, Cargo, Amphibious, Helicopters, Stunt), 7 aircraft and 6 liveries.
+- **Controls** (iPad): stick = pitch/bank (easy banking that levels out when released; the stunt biplane rolls freely), throttle slider, 🔑 engine, ⚙️ gear, 🪶 flaps (0–2), 🛑 brake (hold), ↩️ reverse/pushback, 🅰️ altitude hold, ⬅️➡️ rudder, 🎥 chase/cockpit/free camera, 💨 smoke + colour (stunt). Stick direction can be flipped in the pause menu.
+- **Landing ratings** by sink rate (⭐⭐⭐ butter), a **logbook** (landings, butter landings, airports visited, flights between airports) and a minimap.
+- Gentle failures: wheels up, too hard, too steep, or a land plane in the water → a puff of smoke and back to the airport. No multiplayer or chat.
+

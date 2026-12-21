@@ -278,3 +278,40 @@ button[disabled] { opacity: .5; }
 .paintch.t-tower { background: linear-gradient(160deg, #ffd0d0, #fff2b0 30%, #c8f5c8 55%, #c8e0ff 80%, #e4ccff); }
 .paintch.locked { filter: grayscale(1); opacity: .6; }
 .paintch.t-castle { background: linear-gradient(160deg, #e9eefc, #cfd8ee 50%, #fde2ff); }
+
+/* ---------------- Sky Islands */
+.gamecard.flight { background: linear-gradient(160deg, #8fd3ff 0%, #ffffff 45%, #2a9fd6 100%); color: #12304a; }
+.flightpanel { max-width: 860px; }
+.apgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 12px 0; }
+.apcard, .accard { border: 0; border-radius: 16px; background: #fff; color: #12304a; padding: 12px; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; text-align: left; box-shadow: 0 4px 0 rgba(0,0,0,.15); }
+.apcard .em, .accard .em { font-size: 34px; } .apcard small, .accard small { font-size: 12px; opacity: .75; } .apcard i, .accard i { font-size: 12px; font-style: normal; color: #0d8f8a; font-weight: 700; }
+.accard.on { outline: 4px solid #ffd23f; }
+.cattabs { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0; }
+.ctab { border: 0; border-radius: 12px; padding: 8px 14px; font-weight: 800; background: rgba(255,255,255,.2); color: #fff; }
+.ctab.on { background: #ffd23f; color: #12304a; }
+.acrow { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+.livrow { display: flex; gap: 8px; flex-wrap: wrap; }
+.liv { width: 74px; height: 54px; border-radius: 12px; border: 3px solid rgba(255,255,255,.5); position: relative; }
+.liv small { position: absolute; bottom: -18px; left: 0; right: 0; font-size: 11px; color: #fff; }
+.liv.on { border-color: #ffd23f; box-shadow: 0 0 0 3px #ffd23f; }
+.seg button.on { background: #ffd23f; color: #12304a; }
+#hud.flight #btnJump, #hud.flight #btnUse, #hud.flight #btnRun, #hud.flight #counters { display: none !important; }
+#fhud { position: absolute; inset: 0; pointer-events: none; }
+#fhud .fins { position: absolute; left: 50%; top: calc(10px + var(--safe-t)); transform: translateX(-50%); display: flex; gap: 6px; }
+#fhud .fins div { background: rgba(10,30,50,.65); color: #fff; border-radius: 12px; padding: 4px 12px; min-width: 84px; text-align: center; }
+#fhud .fins small { display: block; font-size: 10px; opacity: .7; font-weight: 800; } #fhud .fins b { font-size: 24px; font-variant-numeric: tabular-nums; } #fhud .fins i { font-size: 11px; opacity: .7; margin-left: 2px; font-style: normal; }
+#fhud .fwarn { position: absolute; left: 50%; top: calc(76px + var(--safe-t)); transform: translateX(-50%); background: rgba(255,210,63,.95); color: #12304a; font-weight: 800; padding: 6px 14px; border-radius: 12px; opacity: 0; transition: opacity .2s; }
+#fhud .fwarn.show { opacity: 1; }
+#fhud #fmap { position: absolute; left: calc(12px + var(--safe-l)); top: calc(70px + var(--safe-t)); width: 150px; height: 150px; border-radius: 16px; border: 3px solid rgba(255,255,255,.85); }
+#fhud .fthr { position: absolute; right: calc(16px + var(--safe-r)); top: calc(90px + var(--safe-t)); bottom: calc(150px + var(--safe-b)); width: 74px; display: flex; flex-direction: column; align-items: center; gap: 4px; pointer-events: auto; color: #fff; font-weight: 800; text-shadow: 0 1px 2px rgba(0,0,0,.5); }
+#fhud .fthr small { font-size: 10px; }
+#fhud .ftrack { position: relative; flex: 1; width: 54px; border-radius: 16px; background: rgba(10,30,50,.55); border: 3px solid rgba(255,255,255,.8); overflow: visible; touch-action: none; }
+#fhud .ftrack i { position: absolute; left: 0; right: 0; bottom: 0; border-radius: 12px; background: linear-gradient(0deg, #4fd16a, #ffd23f 70%, #ff7a3a); }
+#fhud .ftrack b { position: absolute; left: -8px; right: -8px; height: 28px; border-radius: 10px; background: #fff; box-shadow: 0 3px 0 rgba(0,0,0,.25); }
+#fhud .fbtns { position: absolute; right: calc(104px + var(--safe-r)); bottom: calc(14px + var(--safe-b)); display: grid; grid-template-columns: repeat(5, 64px); gap: 8px; pointer-events: auto; }
+#fhud .fb { width: 64px; height: 60px; border-radius: 14px; border: 0; background: rgba(255,255,255,.88); font-size: 24px; display: flex; flex-direction: column; align-items: center; justify-content: center; touch-action: none; box-shadow: 0 3px 0 rgba(0,0,0,.2); }
+#fhud .fb small { font-size: 10px; font-weight: 800; color: #12304a; }
+#fhud .fb.on { background: #ffd23f; }
+#fhud .fb.big { background: #ff8a5a; } #fhud .fb.big.on { background: #4fd16a; }
+#hud.flight #toast { top: calc(84px + var(--safe-t)); }
+#hud.flight #fhud .fwarn { top: calc(132px + var(--safe-t)); }
