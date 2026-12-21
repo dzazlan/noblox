@@ -9,7 +9,7 @@
     "build": "vite build",
     "build:single": "vite build --mode single",
     "preview": "vite preview",
-    "test:levels": "node scripts/check-levels.mjs"
+    "test:levels": "node scripts/check-levels.mjs && node scripts/check-paint.mjs"
   },
   "dependencies": {
     "peerjs": "^1.5.4",

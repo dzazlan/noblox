@@ -11,6 +11,8 @@ import { GardenGame, newGardenState } from './garden/garden.js';
 import { Net, cleanName } from './net/net.js';
 import { ClinicGame } from './clinic/clinic.js';
 import { StormGame } from './storm/storm.js';
+import { PaintGame } from './paint/paint.js';
+import { MAX_LEVEL as PAINT_MAX, levelInfo as paintInfo } from './paint/gen.js';
 import { newClinicState, UPGRADES as CUP, UNIFORMS, shiftConfig, ROOMS as CROOMS } from './clinic/data.js';
 import { CROPS, RARITY, GEAR, PETS, BED_PRICES, START as GSTART, MAX_BEDS, crop as cropOf, fruitValue, fruitLabel } from './garden/data.js';
 import { load, save, remove, DEFAULT_PROFILE, DEFAULT_PROGRESS, unpackState } from './save.js';
@@ -53,6 +55,7 @@ class App {
     this.progress = await load('progress', null) || structuredClone(DEFAULT_PROGRESS);
     this.gardenState = await load('garden', null);
     this.clinicState = await load('clinic', null);
+    this.paintState = await load('paint', null) || { unlocked: 1, stars: {} };
     this.runs = {};
     for (const c of CHAPTERS) this.runs[c.id] = await load('run:' + c.id, null);
     this.applySettings();
@@ -192,6 +195,14 @@ class App {
           </button>
         </div>
         <div class="row" style="margin-top:14px">
+          <button class="gamecard paint" data-a="paint">
+            <h2>🎨 Paint Pals</h2>
+            <p>Paint the grey maze back to colour! Open colour doors, hide by your colour from Smudge, and find every brush.</p>
+            <p style="margin-top:6px;font-size:14px">${this.paintState.unlocked > 1 ? `Level ${this.paintState.unlocked} · ⭐ ${Object.values(this.paintState.stars).reduce((a, b) => a + b, 0)}` : 'New!'}</p>
+            <span class="btn play" style="display:inline-block">▶ Play</span>
+          </button>
+        </div>
+        <div class="row" style="margin-top:14px">
           <button class="gamecard storm" data-a="storm">
             <h2>☁️ How Clouds Work</h2>
             <p>Play with clouds, watch the rain cycle, and learn how thunder works from a cosy house. Make thunder beats too! 🥁</p>
@@ -218,6 +229,7 @@ class App {
       garden: () => this.startGarden(),
       clinic: () => this.showClinicStart(),
       storm: () => this.startStorm(),
+      paint: () => this.showPaintLevels(),
       avatar: () => this.showAvatar(),
       parents: () => this.showParentGate(),
     });
@@ -308,6 +320,7 @@ class App {
         for (const c of CHAPTERS) { this.runs[c.id] = null; remove('run:' + c.id); }
         this.gardenState = null; remove('garden');
         this.clinicState = null; remove('clinic');
+        this.paintState = { unlocked: 1, stars: {} }; remove('paint');
         this.profile.avatar.crown = false; this.saveProfile(); this.refreshHubAvatar(); this.showParents();
       }),
     });
@@ -335,7 +348,7 @@ class App {
     g.paused = !g.paused;
     if (g.paused) {
       if (document.exitPointerLock) document.exitPointerLock();
-      if (g.kind === 'garden') this.showGardenPause(); else if (g.kind === 'clinic') this.showClinicPause(); else this.showPause();
+      if (g.kind === 'garden') this.showGardenPause(); else if (g.kind === 'clinic') this.showClinicPause(); else if (g.kind === 'paint') this.showPaintPause(); else this.showPause();
     } else { this.gardenPauseOpen = false; this.clearScreens(); this.input.reset(); }
   }
 
@@ -384,6 +397,71 @@ class App {
       <p class="note">Getting sleepy 🥱? Drink cocoa ☕ in the Cocoa Corner.</p>
       <div class="row"><button class="btn" data-a="go">▶ Start shift</button><button class="btn yellow" data-a="shop">🛍️ Clinic shop</button>${n > 1 ? '<button class="btn alt small" data-a="how">❓ How to play</button>' : ''}<button class="btn alt small" data-a="home">🏠 Home</button></div>
     </div></div>`, { go: () => this.startClinic(), shop: () => this.showClinicShop(), how: () => this.showClinicHelp(), home: () => this.showHub() });
+  }
+  // ------------------------------------------------------------------ Paint Pals
+  savePaint() { save('paint', JSON.parse(JSON.stringify(this.paintState))); }
+  showPaintLevels() {
+    if (this.game) { this.game.dispose(); this.game = null; }
+    const st = this.paintState;
+    const cells = Array.from({ length: PAINT_MAX }, (_, i) => i + 1).map(n => {
+      const open = n <= st.unlocked, stars = st.stars[n] || 0;
+      return `<button class="plv ${open ? '' : 'locked'} ${n === st.unlocked ? 'next' : ''}" data-a="${open ? 'lv' : 'locked'}" data-v="${n}"><b>${open ? n : '🔒'}</b><small>${open ? '⭐'.repeat(stars) || '·' : ''}</small></button>`;
+    }).join('');
+    this.screen(`<div class="screen dim fadein"><div class="panel paintpanel">
+      <h2>🎨 Paint Pals</h2>
+      <p>Pick a level! Each one has more colours, more brushes and a bigger maze.</p>
+      <div class="plgrid">${cells}</div>
+      <div class="row"><button class="btn" data-a="lv" data-v="${st.unlocked}">▶ Play level ${st.unlocked}</button><button class="btn alt small" data-a="how">❓ How to play</button><button class="btn alt small" data-a="home">🏠 Home</button></div>
+    </div></div>`, { lv: v => this.startPaint(+v), locked: () => this.sound.locked(), how: () => this.showPaintHelp(), home: () => this.showHub() });
+  }
+  showPaintHelp() {
+    this.screen(`<div class="screen dim fadein"><div class="panel">
+      <h2>❓ How to play Paint Pals</h2>
+      <ul class="obj">
+        <li><b>1</b>The maze has lost its colours. Find a paint bucket 🪣 and tap the button to pick it up.</li>
+        <li><b>2</b>Walk up to a door of the same colour and it opens. Behind it is the next colour!</li>
+        <li><b>3</b>Picking up a colour brings back all the walls of that colour.</li>
+        <li><b>4</b>Smudge 🩶 is a grey blob who likes things grey. Stand still next to a wall that matches your paint and you blend in — Smudge can't see you!</li>
+        <li><b>5</b>If Smudge reaches you, splat — you go back to your last paint bucket. No problem!</li>
+        <li><b>6</b>Find every brush 🖌️, then walk through the rainbow exit 🌈.</li>
+      </ul>
+      <button class="btn" data-a="back">◀ Back</button></div></div>`, { back: () => this.showPaintLevels() });
+  }
+  startPaint(n) {
+    this.clearScreens();
+    if (this.game) this.game.dispose();
+    this.input.reset(); this.input.enabled = true;
+    this.game = new PaintGame(this, n);
+    this.ui.hud.classList.remove('hidden');
+    this.sound.unlock(); this.sound.ambience(false);
+  }
+  showPaintPause() {
+    const g = this.game;
+    this.screen(`<div class="screen dim fadein"><div class="panel">
+      <h2>⏸ Paint Pals — Level ${g.n}</h2>
+      <p>🖌️ ${g.got.size}/${g.brushes.length} brushes · 🩶 ${g.splats} splats</p>
+      <div class="field"><label>Quick help</label><ul class="obj">
+        <li><b>1</b>Pick up paint 🪣, then walk into the door of the same colour.</li>
+        <li><b>2</b>Hide from Smudge by standing still next to a wall of your colour.</li>
+        <li><b>3</b>Find every brush, then go to the rainbow exit 🌈.</li>
+      </ul></div>
+      <div class="row"><button class="btn" data-a="resume">▶ Resume</button><button class="btn alt small" data-a="restart">↺ Restart level</button><button class="btn alt small" data-a="levels">🎨 Levels</button></div>
+    </div></div>`, { resume: () => this.togglePause(), restart: () => this.startPaint(g.n), levels: () => this.showPaintLevels() });
+  }
+  paintWin(g, r) {
+    if (document.exitPointerLock) document.exitPointerLock();
+    const st = this.paintState;
+    st.stars[g.n] = Math.max(st.stars[g.n] || 0, r.stars);
+    if (g.n >= st.unlocked && g.n < PAINT_MAX) st.unlocked = g.n + 1;
+    this.savePaint();
+    const next = Math.min(g.n + 1, PAINT_MAX);
+    this.screen(`<div class="screen dim fadein"><div class="panel endcard">
+      <div class="big">🌈</div><h2>Level ${g.n} painted!</h2>
+      <div class="stars">${[1, 2, 3].map(i => `<span class="${i <= r.stars ? 'on' : ''}">⭐</span>`).join('')}</div>
+      <p>🖌️ All ${g.brushes.length} brushes · ⏱ ${Math.floor(r.time / 60)}:${String(r.time % 60).padStart(2, '0')} · 🩶 ${r.splats} splats</p>
+      ${r.stars < 3 ? '<p class="note">Tip: finish without getting splatted for 3 stars ⭐⭐⭐ — hide next to walls of your colour!</p>' : ''}
+      <div class="row">${g.n < PAINT_MAX ? `<button class="btn" data-a="next">▶ Level ${next}</button>` : ''}<button class="btn alt small" data-a="again">↺ Again</button><button class="btn alt small" data-a="levels">🎨 Levels</button></div>
+    </div></div>`, { next: () => this.startPaint(next), again: () => this.startPaint(g.n), levels: () => this.showPaintLevels() });
   }
   startStorm() {
     this.clearScreens();

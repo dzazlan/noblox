@@ -256,3 +256,17 @@ button[disabled] { opacity: .5; }
 #storm .sbtn.band small { bottom: -22px; }
 #storm .sbtn.ctl.stormc.on { background: #c8d0e8; }
 #storm .sbot { position: absolute; left: calc(30px + var(--safe-l)); bottom: calc(40px + var(--safe-b)); display: flex; gap: 22px; }
+
+/* ---------------- Paint Pals */
+.gamecard.paint { background: conic-gradient(from 200deg at 70% 40%, #ff4b4b, #ff9a2a, #ffd93a, #4fd16a, #3a9bff, #a35cff, #ff4b4b); color: #1a1a2a; text-shadow: 0 1px 0 rgba(255,255,255,.6); }
+.paintpanel { max-width: 760px; }
+.plgrid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 8px; margin: 12px 0; max-height: 46vh; overflow: auto; }
+.plv { aspect-ratio: 1; border-radius: 14px; border: 0; background: #fff; color: #1a2a40; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 22px; box-shadow: 0 4px 0 rgba(0,0,0,.15); }
+.plv small { font-size: 10px; min-height: 12px; }
+.plv.locked { opacity: .45; } .plv.next { background: #ffd93a; }
+#psplat { position: absolute; inset: 0; pointer-events: none !important; opacity: 0; background: radial-gradient(circle at 50% 50%, rgba(150,156,166,.85) 0 30%, rgba(150,156,166,.5) 45%, transparent 70%); }
+#psplat.show { animation: psplat 1.4s ease-out; }
+@keyframes psplat { 0% { opacity: 0; transform: scale(.6); } 15% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(1.1); } }
+#phide { position: absolute; left: 50%; top: calc(80px + var(--safe-t)); transform: translateX(-50%) scale(.9); opacity: 0; background: rgba(255,255,255,.92); color: #1a2a40; font-weight: 800; padding: 8px 16px; border-radius: 16px; transition: .2s; pointer-events: none !important; }
+#phide.show { opacity: 1; transform: translateX(-50%) scale(1); }
+.pswatch { width: 26px; height: 26px; border-radius: 50%; border: 3px solid #fff; display: inline-block; box-shadow: 0 0 0 2px rgba(0,0,0,.15); }

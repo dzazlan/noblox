@@ -103,3 +103,9 @@ _Last updated: 12 Dec 2026_
 - Thunder is synthesised (filtered noise): volume and brightness depend on distance × loudness choice; walls ×0.6 and earmuffs ×0.4 plus a lower filter.
 - Avatar and cat are plain (dot eyes only). Nothing is saved; it's free play.
 - Test: `tests/stormtest.mjs` — 17 checks.
+
+## Paint Pals (2026-12-21)
+- `src/paint/gen.js`: seeded maze generator (depth-first maze → colour doors spaced along the start→exit path → regions; loops only inside a region so doors can't be bypassed; bucket i in region i; brushes in dead ends; Smudge starts behind the first door; ~28% of walls next to floor painted with a colour you can hold there). `checkLevel` proves every level is finishable; `scripts/check-paint.mjs` checks all 40.
+- `src/paint/paint.js`: PaintGame (kind 'paint'). Instanced walls per colour (grey until you first pick up that colour). Doors slide into the floor. Hiding = holding a colour, moving slowly, within 1.4 of a wall of that colour. Smudge: wander/chase with grid BFS + line of sight (9 tiles), loses you when hidden; catch = splat back to last bucket with 2.5 s grace.
+- Save key `paint`: { unlocked, stars }.
+- Test: `tests/painttest.mjs` — 10 checks (level picker, door hint, bucket + wall colour, door opens, hiding, chase + splat, brushes, exit win + unlock, save after reload, level 14).
