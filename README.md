@@ -123,10 +123,11 @@ A gentle sandbox to help a young child feel comfortable with clouds, rain and th
 - **Hold 🏠** to leave.
 
 ## 🎨 Paint Pals
-An original, kid-friendly paint maze. The maze has lost its colours — paint it back!
-- **Paint buckets 🪣** — pick one up and you hold that colour. All the walls of that colour come back.
-- **Colour doors** open when you walk into them holding the same colour; behind each door is the next colour (red → orange → yellow → green → blue → purple).
-- **Hide by colour 🫥** — stand still next to a wall that matches your paint and Smudge can't see you.
-- **Smudge 🩶** is a plain grey blob that likes things grey. If it reaches you: a soft grey splat and you're back at your last bucket. No lives, no game over.
-- **Find every brush 🖌️**, then walk through the **rainbow exit 🌈**.
-- **40 levels** from a seeded generator (same maze every time you play a level): bigger mazes, more colours and brushes as you go; two Smudges from level 12. Stars for finishing without splats. Mouse-speed setting in Grown-ups also sets Smudge's speed.
+An original, kid-friendly paint maze in the Cheddar Chase style: story chapters, tools and a gentle chaser. The world has lost its colours — paint it back!
+- **3 chapters** (each unlocks the next): 🖼️ The Grey Gallery (3 colours + key, 6 brushes), 🖍️ The Crayon Factory (4 colours + sponge + toy hammer, 8 brushes), 🌈 Rainbow Tower (all 6 colours + key, scissors, sponge, 10 brushes, two Smudges). Each has a story card, its own look (gallery paintings, giant crayons, tower flags) that gets its colour back as you find paint.
+- **Paint buckets 🪣** — pick one up to hold that colour; all walls of that colour come back. **Colour doors** open when you walk in with the same colour.
+- **Tool doors** — 🔑 golden key → locked door, 🧽 sponge → grey goo wall, 🔨 toy hammer → cardboard boxes, ✂️ scissors → ribbon gate. Tools are kept.
+- **Hide by colour 🫥** — stand still next to a wall of your colour and Smudge can't see you. The **green circle** at the start is a safe spot Smudge never enters.
+- **Smudge 🩶** — a plain grey blob. If it reaches you: a soft grey splat back to your last bucket; you keep your brushes.
+- **Find every brush 🖌️**, then the **rainbow exit 🌈**. Stars for no splats.
+- **🎲 Bonus mazes** — 40 extra generated mazes.

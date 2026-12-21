@@ -3,17 +3,22 @@
 // walk through the rainbow exit. Getting caught is just a grey splat back to your last bucket.
 import * as THREE from 'three';
 import * as M from '../engine/models.js';
-import { makeLevel, COLORS, DOOR_CH, WALL_CH, isWall } from './gen.js';
+import { makeLevel, makeChapter, COLORS, DOOR_CH, WALL_CH, TOOLS, TOOL_CH, isWall } from './gen.js';
 
 const TILE = 4, WALL_H = 2.6, R = 0.65, GREY = new THREE.Color('#a7abb3');
 const box = (w, h, d, mat) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.castShadow = true; m.receiveShadow = true; return m; };
 const flat = (c, extra = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.8, flatShading: true, ...extra });
 
 export class PaintGame {
-  constructor(app, n) {
+  constructor(app, opts) {
     this.kind = 'paint';
     this.app = app; this.input = app.input; this.ui = app.ui; this.sound = app.sound;
-    this.n = n; this.L = makeLevel(n);
+    this.opts = opts;
+    this.L = opts.chapter ? makeChapter(opts.chapter) : makeLevel(opts.level);
+    this.n = opts.chapter || opts.level;
+    this.chapter = this.L.chapter || null;
+    this.theme = this.chapter ? this.chapter.theme : 'maze';
+    this.tools = new Set();
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 400);
     this.paused = false; this.finished = false; this.time = 0;
@@ -29,7 +34,7 @@ export class PaintGame {
     // a small bucket in the avatar's hand shows the colour you are holding
     this.handBucket = this.makeBucket('#ffffff', 0.45); this.handBucket.position.set(0.75, 1.0, 0.3); this.handBucket.visible = false; this.avatar.add(this.handBucket);
     this.buildHud();
-    this.toast(n === 1 ? 'Find the red paint bucket 🪣 and open the red door!' : `Level ${n} — find ${this.L.brushes.length} brushes 🖌️`, 3.5);
+    this.toast(this.chapter ? `${this.chapter.emoji} ${this.chapter.name} — find the red paint bucket 🪣 first!` : this.n === 1 ? 'Find the red paint bucket 🪣 and open the red door!' : `Level ${this.n} — find ${this.L.brushes.length} brushes 🖌️`, 3.5);
     window.__paint = this;
   }
 
@@ -38,7 +43,10 @@ export class PaintGame {
   tile(x, z) { return this.L.map[z]?.[x] ?? '#'; }
   build() {
     const s = this.scene, L = this.L;
-    s.background = new THREE.Color('#e9f6ff'); s.fog = new THREE.Fog('#e9f6ff', 70, 170);
+    const TH = { maze: { bg: '#e9f6ff', wall: '#c4cad4', floorA: '#f4f2ee', floorB: '#e8e5df' }, gallery: { bg: '#f3efe8', wall: '#d6d0c4', floorA: '#e9dcc6', floorB: '#dccdb4' },
+      factory: { bg: '#e6eef5', wall: '#bfc5cf', floorA: '#e8ecf0', floorB: '#d9dee5' }, tower: { bg: '#eef0ff', wall: '#d2d4e4', floorA: '#f2f2fb', floorB: '#e4e4f3' } }[this.theme];
+    this.TH = TH;
+    s.background = new THREE.Color(TH.bg); s.fog = new THREE.Fog(TH.bg, 70, 170);
     s.add(new THREE.HemisphereLight('#ffffff', '#b9c4d6', 1.3));
     const sun = new THREE.DirectionalLight('#fff4e0', 1.3); sun.position.set(30, 60, 20); sun.castShadow = true;
     sun.shadow.mapSize.set(1024, 1024); Object.assign(sun.shadow.camera, { left: -70, right: 70, top: 70, bottom: -70, near: 1, far: 200 });
@@ -46,7 +54,7 @@ export class PaintGame {
     sun.position.set(cx + 30, 60, cz + 20); sun.target.position.set(cx, 0, cz); s.add(sun); s.add(sun.target);
     // floor: soft checker
     const fc = document.createElement('canvas'); fc.width = fc.height = 64; const fx = fc.getContext('2d');
-    fx.fillStyle = '#f4f2ee'; fx.fillRect(0, 0, 64, 64); fx.fillStyle = '#e8e5df'; fx.fillRect(0, 0, 32, 32); fx.fillRect(32, 32, 32, 32);
+    fx.fillStyle = TH.floorA; fx.fillRect(0, 0, 64, 64); fx.fillStyle = TH.floorB; fx.fillRect(0, 0, 32, 32); fx.fillRect(32, 32, 32, 32);
     const ft = new THREE.CanvasTexture(fc); ft.wrapS = ft.wrapT = THREE.RepeatWrapping; ft.repeat.set(L.W, L.H); ft.magFilter = THREE.NearestFilter; ft.colorSpace = THREE.SRGBColorSpace;
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(L.W * TILE, L.H * TILE), new THREE.MeshLambertMaterial({ map: ft }));
     floor.rotation.x = -Math.PI / 2; floor.position.set(cx, 0, cz); floor.receiveShadow = true; s.add(floor);
@@ -57,7 +65,7 @@ export class PaintGame {
     this.wallMeshes = {};
     for (const c of Object.keys(counts)) {
       if (!counts[c]) continue;
-      const mat = flat(c === '#' ? '#c4cad4' : GREY.clone());
+      const mat = flat(c === '#' ? TH.wall : GREY.clone());
       const im = new THREE.InstancedMesh(geo, mat, counts[c]); im.castShadow = im.receiveShadow = true;
       let i = 0; const m4 = new THREE.Matrix4();
       L.map.forEach((row, z) => [...row].forEach((ch, x) => { if (ch === c) { m4.makeTranslation(x * TILE + TILE / 2, WALL_H / 2, z * TILE + TILE / 2); im.setMatrixAt(i++, m4); } }));
@@ -66,6 +74,7 @@ export class PaintGame {
     // colour doors (always shown in their colour, so you can see what's needed)
     this.doorMeshes = new Map();
     for (const d of L.doors) {
+      if (d.tool) continue;                       // tool doors are built below
       const col = COLORS[d.color];
       const g = new THREE.Group(); g.position.copy(this.tileCenter(d.x, d.z));
       const vertical = isWall(this.tile(d.x - 1, d.z));    // walls left/right → door spans x
@@ -76,6 +85,22 @@ export class PaintGame {
     }
     // paint buckets
     this.buckets = L.buckets.map(b => { const m = this.makeBucket(COLORS[b.color].hex, 1); m.position.copy(this.tileCenter(b.x, b.z)); s.add(m); return { ...b, mesh: m }; });
+    // tool doors
+    for (let z = 0; z < L.H; z++) for (let x = 0; x < L.W; x++) {
+      const c = L.map[z][x]; if (!TOOL_CH.includes(c)) continue;
+      const tool = Object.keys(TOOLS).find(t => TOOLS[t].door === c);
+      const g = this.makeToolDoor(tool, isWall(this.tile(x - 1, z))); g.position.copy(this.tileCenter(x, z)); s.add(g);
+      this.doorMeshes.set(`${x},${z}`, { g, open: 0, tool });
+    }
+    // tools to pick up
+    this.toolItems = (L.tools || []).map(t => { const m = this.makeTool(t.tool); m.position.copy(this.tileCenter(t.x, t.z)); s.add(m); return { ...t, mesh: m }; });
+    // safe spot (Smudge never comes in)
+    L.map.forEach((row, z) => [...row].forEach((c, x) => {
+      if (c !== ':') return;
+      const pad = new THREE.Mesh(new THREE.CircleGeometry(1.7, 24), new THREE.MeshBasicMaterial({ color: '#7ed957', transparent: true, opacity: 0.45 }));
+      pad.rotation.x = -Math.PI / 2; pad.position.copy(this.tileCenter(x, z)).setY(0.03); s.add(pad);
+    }));
+    this.decorate();
     // brushes
     this.brushes = L.brushes.map((b, i) => { const m = this.makeBrush(COLORS[i % COLORS.length].hex); m.position.copy(this.tileCenter(b.x, b.z)).setY(1.3); s.add(m); return { ...b, mesh: m, i }; });
     // rainbow exit
@@ -83,6 +108,88 @@ export class PaintGame {
     // smudges
     this.smudges = L.smudges.map(sp => { const m = this.makeSmudge(); const p = this.tileCenter(sp.x, sp.z); m.position.copy(p); s.add(m); return { mesh: m, home: p.clone(), pos: p.clone(), path: [], state: 'wander', seenT: 0, think: 0, tile: [sp.x, sp.z] }; });
     this.fx = [];
+  }
+  makeTool(tool) {
+    const g = new THREE.Group();
+    if (tool === 'key') {
+      const gold = flat('#ffcc33', { metalness: 0.6, roughness: 0.3 });
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.35, 0.1, 8, 16), gold); ring.position.y = 1.6; g.add(ring);
+      const shaft = box(0.14, 0.9, 0.14, gold); shaft.position.y = 0.95; g.add(shaft);
+      for (const y of [0.6, 0.8]) { const t = box(0.3, 0.12, 0.12, gold); t.position.set(0.18, y, 0); g.add(t); }
+    } else if (tool === 'sponge') {
+      const sp = box(1.1, 0.5, 0.7, flat('#ffe066')); sp.position.y = 0.9; g.add(sp);
+      const top = box(1.1, 0.18, 0.7, flat('#4fd16a')); top.position.y = 1.24; g.add(top);
+    } else if (tool === 'hammer') {
+      const h = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 1.3, 8), flat('#3a9bff')); h.position.y = 0.8; g.add(h);
+      const head = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.9, 12), flat('#ff4b4b')); head.rotation.z = Math.PI / 2; head.position.y = 1.5; g.add(head);
+    } else if (tool === 'scissors') {
+      const m = flat('#a35cff');
+      for (const sx of [-0.25, 0.25]) { const r = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.07, 6, 14), m); r.position.set(sx, 0.7, 0); g.add(r); }
+      for (const a of [-0.25, 0.25]) { const b = box(0.1, 0.9, 0.06, flat('#cfd3da', { metalness: 0.6, roughness: 0.3 })); b.position.set(a * 0.4, 1.3, 0); b.rotation.z = a; g.add(b); }
+    }
+    const glow = new THREE.Mesh(new THREE.RingGeometry(0.8, 1.05, 24), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.7, side: THREE.DoubleSide }));
+    glow.rotation.x = -Math.PI / 2; glow.position.y = 0.04; g.add(glow);
+    return g;
+  }
+  makeToolDoor(tool, vertical) {
+    const g = new THREE.Group();
+    const w = vertical ? TILE : 0.6, d = vertical ? 0.6 : TILE;
+    if (tool === 'key') {
+      const door = box(w, WALL_H - 0.1, d, flat('#a8784a')); door.position.y = WALL_H / 2; g.add(door);
+      const hole = new THREE.Mesh(new THREE.CircleGeometry(0.28, 16), new THREE.MeshBasicMaterial({ color: '#ffcc33' }));
+      hole.position.set(0, 1.4, vertical ? 0.31 : 0); if (!vertical) { hole.rotation.y = Math.PI / 2; hole.position.x = 0.31; } g.add(hole);
+      const hole2 = hole.clone(); hole2.position.multiply(new THREE.Vector3(-1, 1, -1)); hole2.rotation.y += Math.PI; g.add(hole2);
+    } else if (tool === 'sponge') {
+      const goo = flat('#8d929b', { roughness: 0.5 });
+      for (let i = 0; i < 9; i++) { const b = new THREE.Mesh(new THREE.IcosahedronGeometry(0.75 + Math.random() * 0.3, 1), goo); b.position.set(vertical ? -1.4 + (i % 3) * 1.4 : 0, 0.6 + Math.floor(i / 3) * 0.8, vertical ? 0 : -1.4 + (i % 3) * 1.4); g.add(b); }
+    } else if (tool === 'hammer') {
+      const card = flat('#c8955a');
+      for (let i = 0; i < 6; i++) { const b = box(1.25, 1.1, 1.25, card); b.position.set(vertical ? -1.3 + (i % 3) * 1.3 : 0, 0.55 + Math.floor(i / 3) * 1.1, vertical ? 0 : -1.3 + (i % 3) * 1.3); b.rotation.y = (Math.random() - 0.5) * 0.3; g.add(b); }
+    } else if (tool === 'scissors') {
+      for (const s2 of [-1.8, 1.8]) { const post = box(0.3, WALL_H, 0.3, flat('#ffffff')); post.position.set(vertical ? s2 : 0, WALL_H / 2, vertical ? 0 : s2); g.add(post); }
+      COLORS.forEach((c, i) => { const rb = box(vertical ? TILE : 0.08, 0.22, vertical ? 0.08 : TILE, flat(c.hex)); rb.position.y = 0.5 + i * 0.36; rb.rotation[vertical ? 'z' : 'x'] = (i % 2 ? 0.12 : -0.12); g.add(rb); });
+    }
+    return g;
+  }
+  /** Theme decorations that start grey and get their colour back as you find paint. */
+  decorate() {
+    const L = this.L; this.decos = [];
+    if (this.theme === 'maze') return;
+    const colorsHere = L.buckets.map(b => b.color);
+    const spots = [];
+    for (let z = 1; z < L.H - 1; z++) for (let x = 1; x < L.W - 1; x++) {
+      if (L.map[z][x] !== '#') continue;
+      const open = [[1, 0], [-1, 0], [0, 1], [0, -1]].find(([dx, dz]) => '.:'.includes(L.map[z + dz][x + dx]));
+      if (open) spots.push({ x, z, dx: open[0], dz: open[1] });
+    }
+    let r = 7; const rand = () => ((r = (r * 16807) % 2147483647) / 2147483647);
+    const want = Math.min(spots.length, Math.floor(spots.length * 0.22));
+    for (let i = 0; i < want; i++) {
+      const sp = spots.splice(Math.floor(rand() * spots.length), 1)[0];
+      const color = colorsHere[Math.floor(rand() * colorsHere.length)];
+      const c = this.tileCenter(sp.x, sp.z), mats = [];
+      const g = new THREE.Group();
+      if (this.theme === 'gallery') {
+        // a framed painting on the wall face
+        const frame = box(2.2, 1.6, 0.12, flat('#b08a3e', { metalness: 0.4, roughness: 0.5 })); g.add(frame);
+        const canvas = box(1.9, 1.3, 0.14, flat(GREY.clone())); mats.push(canvas.material); g.add(canvas);
+        const blob = new THREE.Mesh(new THREE.CircleGeometry(0.4, 16), flat(GREY.clone())); blob.position.set(0.3, 0.1, 0.08); mats.push(blob.material); g.add(blob);
+        g.position.set(c.x + sp.dx * (TILE / 2 + 0.07), 1.5, c.z + sp.dz * (TILE / 2 + 0.07));
+        g.rotation.y = Math.atan2(sp.dx, sp.dz);
+      } else if (this.theme === 'factory') {
+        // a giant crayon standing on the wall top
+        const body = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 2.2, 12), flat(GREY.clone())); body.position.y = 1.1; mats.push(body.material); g.add(body);
+        const tip = new THREE.Mesh(new THREE.ConeGeometry(0.55, 0.9, 12), flat(GREY.clone())); tip.position.y = 2.65; mats.push(tip.material); g.add(tip);
+        const label = new THREE.Mesh(new THREE.CylinderGeometry(0.57, 0.57, 0.9, 12), flat('#f4f2ee')); label.position.y = 1.1; g.add(label);
+        g.position.set(c.x, WALL_H, c.z);
+      } else if (this.theme === 'tower') {
+        // a little flag on the wall top
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.2, 6), flat('#ffffff')); pole.position.y = 1.1; g.add(pole);
+        const flag = box(1.2, 0.7, 0.05, flat(GREY.clone())); flag.position.set(0.62, 1.8, 0); mats.push(flag.material); g.add(flag);
+        g.position.set(c.x, WALL_H, c.z); g.rotation.y = rand() * Math.PI;
+      }
+      this.scene.add(g); this.decos.push({ mats, color });
+    }
   }
   makeBucket(hex, sc) {
     const g = new THREE.Group();
@@ -124,12 +231,14 @@ export class PaintGame {
   }
 
   // ---------------------------------------------------------------- rules
-  blocked(x, z) {
+  blocked(x, z, smudge = false) {
     const c = this.tile(x, z);
     if (isWall(c)) return true;
-    if (DOOR_CH.includes(c)) return !this.opened.has(`${x},${z}`);
+    if (DOOR_CH.includes(c) || TOOL_CH.includes(c)) return !this.opened.has(`${x},${z}`);
+    if (smudge && c === ':') return true;
     return false;
   }
+  onSafe() { const [x, z] = this.tileOf(this.player.pos); return this.tile(x, z) === ':'; }
   tileOf(p) { return [Math.floor(p.x / TILE), Math.floor(p.z / TILE)]; }
   /** Hidden = standing still-ish right next to a wall painted in the colour you are holding. */
   isHidden() {
@@ -151,6 +260,10 @@ export class PaintGame {
   // ---------------------------------------------------------------- actions
   near(v, r) { const p = this.player.pos; return Math.hypot(p.x - v.x, p.z - v.z) < r; }
   currentAction() {
+    for (const t of this.toolItems) {
+      if (this.tools.has(t.tool)) continue;
+      if (this.near(this.tileCenter(t.x, t.z), 2.4)) return { label: `Pick up the ${TOOLS[t.tool].name} ${TOOLS[t.tool].emoji}`, go: () => this.takeTool(t) };
+    }
     for (const b of this.buckets) {
       const c = this.tileCenter(b.x, b.z);
       if (this.near(c, 2.4)) {
@@ -175,13 +288,26 @@ export class PaintGame {
     } else this.toast(`You picked up ${COLORS[b.color].name} paint ${COLORS[b.color].emoji}`);
     this.hudSig = null;
   }
+  takeTool(t) {
+    this.tools.add(t.tool); this.scene.remove(t.mesh); this.sound.key();
+    this.splash(this.tileCenter(t.x, t.z), '#ffffff', 18);
+    this.toast(`You got the ${TOOLS[t.tool].name} ${TOOLS[t.tool].emoji}! It opens the ${TOOLS[t.tool].doorName}.`, 3.2); this.hudSig = null;
+  }
   tryDoors() {
     const [x, z] = this.tileOf(this.player.pos);
     for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1], [0, 0]]) {
       const tx = x + dx, tz = z + dz, c = this.tile(tx, tz), k = `${tx},${tz}`;
-      if (!DOOR_CH.includes(c) || this.opened.has(k)) continue;
+      if (!(DOOR_CH.includes(c) || TOOL_CH.includes(c)) || this.opened.has(k)) continue;
       const dc = this.tileCenter(tx, tz);
       if (!this.near(dc, TILE * 0.95)) continue;
+      if (TOOL_CH.includes(c)) {
+        const tool = Object.keys(TOOLS).find(t => TOOLS[t].door === c);
+        if (this.tools.has(tool)) {
+          this.opened.add(k); this.sound.door(); this.splash(dc.clone().setY(1.5), tool === 'sponge' ? '#8fd8ff' : tool === 'hammer' ? '#c8955a' : tool === 'scissors' ? '#ff8fb8' : '#ffcc33', 30);
+          this.toast({ key: 'Click! The golden key opened the door 🔑', sponge: 'Scrub scrub! The sponge washed the goo away 🧽', hammer: 'Bonk! The boxes tumbled down 🔨', scissors: 'Snip snip! The ribbons are cut ✂️' }[tool]);
+        } else if (this.doorHintT <= 0) { this.doorHintT = 3; this.toast(TOOLS[tool].hint); this.sound.locked(); }
+        continue;
+      }
       const need = DOOR_CH.indexOf(c);
       if (this.held === need) {
         this.opened.add(k); this.sound.door(); this.splash(dc.clone().setY(1.5), COLORS[need].hex, 30);
@@ -201,7 +327,7 @@ export class PaintGame {
   }
 
   // ---------------------------------------------------------------- smudge AI
-  pathTo(from, to, avoidDoorsClosed = true) {
+  pathTo(from, to, smudge = false) {
     const W = this.L.W, H = this.L.H, k = (x, z) => z * W + x;
     const prev = new Map([[k(...from), -1]]), q = [from];
     while (q.length) {
@@ -209,7 +335,7 @@ export class PaintGame {
       if (x === to[0] && z === to[1]) break;
       for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
         const nx = x + dx, nz = z + dz; if (nx < 0 || nz < 0 || nx >= W || nz >= H) continue;
-        if (prev.has(k(nx, nz)) || this.blocked(nx, nz)) continue;
+        if (prev.has(k(nx, nz)) || this.blocked(nx, nz, smudge)) continue;
         prev.set(k(nx, nz), k(x, z)); q.push([nx, nz]);
       }
     }
@@ -229,18 +355,18 @@ export class PaintGame {
     return true;
   }
   updateSmudge(s, dt) {
-    const hidden = this.hidden;
+    const hidden = this.hidden || this.onSafe();
     const sees = !hidden && this.grace <= 0 && this.canSee(s);
     if (sees) { s.seenT = 2.5; if (s.state !== 'chase') { s.state = 'chase'; s.think = 0; this.sound.squeak(); } }
     else if (s.state === 'chase') { s.seenT -= dt; if (s.seenT <= 0 || hidden) { s.state = 'wander'; s.path = []; if (hidden) this.toast('Smudge can\'t see you! 🫥 You blended in.'); } }
     s.think -= dt;
     const here = this.tileOf(s.pos);
-    if (s.state === 'chase' && s.think <= 0) { s.think = 0.4; s.path = this.pathTo(here, this.tileOf(this.player.pos)) || []; }
+    if (s.state === 'chase' && s.think <= 0) { s.think = 0.4; s.path = this.pathTo(here, this.tileOf(this.player.pos), true) || []; }
     if (s.state === 'wander' && !s.path.length) {
       for (let t = 0; t < 12; t++) {
         const x = 1 + Math.floor(Math.random() * (this.L.W - 2)), z = 1 + Math.floor(Math.random() * (this.L.H - 2));
-        if (this.blocked(x, z) || Math.abs(x - here[0]) + Math.abs(z - here[1]) > 14) continue;
-        const p = this.pathTo(here, [x, z]); if (p && p.length) { s.path = p; break; }
+        if (this.blocked(x, z, true) || Math.abs(x - here[0]) + Math.abs(z - here[1]) > 14) continue;
+        const p = this.pathTo(here, [x, z], true); if (p && p.length) { s.path = p; break; }
       }
     }
     const speed = (s.state === 'chase' ? this.L.info.smudgeSpeed : 2.6) * this.diff;
@@ -254,7 +380,7 @@ export class PaintGame {
     const b = s.mesh.userData.body; const wob = Math.sin(this.time * (moving ? 9 : 3));
     b.scale.set(1 + wob * 0.05, 0.85 - wob * 0.05, 1 + wob * 0.05);
     // caught → gentle grey splat back to the last bucket
-    if (this.grace <= 0 && this.near(s.pos, 1.5)) this.splat();
+    if (this.grace <= 0 && !this.onSafe() && this.near(s.pos, 1.5)) this.splat();
   }
   splat() {
     this.splats++; this.grace = 2.5;
@@ -285,7 +411,7 @@ export class PaintGame {
       if (this.near(b.mesh.position, 1.6)) {
         this.got.add(b.i); this.scene.remove(b.mesh); this.sound.cheese(); this.splash(b.mesh.position.clone(), COLORS[b.i % COLORS.length].hex, 16);
         const left = this.brushes.length - this.got.size;
-        this.toast(left ? `Brush! 🖌️ ${left} more to find.` : 'All the brushes! 🌈 Go to the rainbow exit!', 2.8); this.hudSig = null;
+        this.toast(left ? `Brush! 🖌️ ${left} more to find. (You keep brushes even if you get splatted)` : 'All the brushes! 🌈 Go to the rainbow exit!', 2.8); this.hudSig = null;
       }
     }
     // exit
@@ -298,8 +424,10 @@ export class PaintGame {
       if ((this.exitHintT = (this.exitHintT || 0) - dt) <= 0) { this.exitHintT = 3; this.toast(`The rainbow exit needs all the brushes 🖌️ (${this.got.size}/${this.brushes.length})`); }
     }
     // doors slide down, walls fill with colour
-    for (const [k, d] of this.doorMeshes) { const want = this.opened.has(k) ? 1 : 0; d.open += (want - d.open) * Math.min(1, dt * 4); d.g.position.y = -d.open * (WALL_H + 0.2); d.g.visible = d.open < 0.98; }
+    for (const [k, d] of this.doorMeshes) { const want = this.opened.has(k) ? 1 : 0; d.open += (want - d.open) * Math.min(1, dt * 4); d.g.position.y = -d.open * (WALL_H + 0.2); if (d.tool === 'sponge' || d.tool === 'hammer') d.g.scale.setScalar(1 - d.open * 0.6); d.g.visible = d.open < 0.98; }
     for (const w of Object.values(this.wallMeshes)) if (w.target) w.mat.color.lerp(w.target, Math.min(1, dt * 2.5));
+    for (const d of this.decos) if (this.owned.has(d.color)) for (const m of d.mats) m.color.lerp(new THREE.Color(COLORS[d.color].hex), Math.min(1, dt * 2));
+    for (const t of this.toolItems) { t.mesh.rotation.y += dt * 1.5; }
     for (const b of this.buckets) b.mesh.rotation.y += dt * 0.8;
     const act = this.currentAction();
     this.showAction(act);
@@ -368,12 +496,13 @@ export class PaintGame {
   }
   renderHud() {
     this.ui.phide.classList.toggle('show', this.hidden);
-    const sig = [this.got.size, this.held, this.splats].join('|');
+    const sig = [this.got.size, this.held, this.splats, this.tools.size].join('|');
     if (sig === this.hudSig) return; this.hudSig = sig;
     const col = this.held !== null ? COLORS[this.held] : null;
     this.ui.counters.innerHTML = `<div class="ctr"><span style="font-size:28px">🖌️</span><b>${this.got.size}/${this.brushes.length}</b></div>
       <div class="ctr"><span class="pswatch" style="background:${col ? col.hex : 'repeating-linear-gradient(45deg,#ccc 0 6px,#eee 6px 12px)'}"></span><b>${col ? col.name : 'No paint'}</b></div>
-      <div class="ctr"><span style="font-size:22px">🎨</span><b>Level ${this.n}</b></div>`;
+      <div class="ctr"><span style="font-size:22px">${this.chapter ? this.chapter.emoji : '🎨'}</span><b>${this.chapter ? this.chapter.name : 'Level ' + this.n}</b></div>
+      ${this.tools.size ? `<div class="ctr"><span style="font-size:24px">${[...this.tools].map(t => TOOLS[t].emoji).join(' ')}</span></div>` : ''}`;
   }
   showAction(act) {
     const btn = this.ui.use;

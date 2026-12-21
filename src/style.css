@@ -270,3 +270,10 @@ button[disabled] { opacity: .5; }
 #phide { position: absolute; left: 50%; top: calc(80px + var(--safe-t)); transform: translateX(-50%) scale(.9); opacity: 0; background: rgba(255,255,255,.92); color: #1a2a40; font-weight: 800; padding: 8px 16px; border-radius: 16px; transition: .2s; pointer-events: none !important; }
 #phide.show { opacity: 1; transform: translateX(-50%) scale(1); }
 .pswatch { width: 26px; height: 26px; border-radius: 50%; border: 3px solid #fff; display: inline-block; box-shadow: 0 0 0 2px rgba(0,0,0,.15); }
+.chrow { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 14px 0; }
+.paintch { border: 0; border-radius: 20px; padding: 16px 10px; display: flex; flex-direction: column; align-items: center; gap: 4px; color: #1a2a40; box-shadow: 0 6px 0 rgba(0,0,0,.15); }
+.paintch .em { font-size: 46px; } .paintch b { font-size: 15px; opacity: .7; } .paintch span { font-size: 19px; font-weight: 800; } .paintch small { font-size: 13px; }
+.paintch.t-gallery { background: linear-gradient(160deg, #fff3d6, #f1d9a8); }
+.paintch.t-factory { background: linear-gradient(160deg, #ffe0e6, #c8e6ff); }
+.paintch.t-tower { background: linear-gradient(160deg, #ffd0d0, #fff2b0 30%, #c8f5c8 55%, #c8e0ff 80%, #e4ccff); }
+.paintch.locked { filter: grayscale(1); opacity: .6; }

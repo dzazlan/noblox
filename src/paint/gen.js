@@ -12,6 +12,25 @@ export const COLORS = [
   { id: 'purple', name: 'Purple', hex: '#a35cff', door: 'P', wall: 'p', emoji: '🟣' },
 ];
 export const DOOR_CH = COLORS.map(c => c.door).join('');
+// kid-friendly tool doors: each tool opens one kind of blocked way
+export const TOOLS = {
+  key:      { name: 'Golden key',   emoji: '🔑', door: 'K', doorName: 'locked door',     hint: 'This door is locked. Find the golden key 🔑' },
+  sponge:   { name: 'Sponge',       emoji: '🧽', door: 'W', doorName: 'grey goo wall',   hint: 'Sticky grey goo! A sponge 🧽 could wash it away.' },
+  hammer:   { name: 'Toy hammer',   emoji: '🔨', door: 'X', doorName: 'cardboard boxes', hint: 'A wall of cardboard boxes. A toy hammer 🔨 could knock it down.' },
+  scissors: { name: 'Scissors',     emoji: '✂️', door: 'T', doorName: 'ribbon gate',     hint: 'Ribbons everywhere! Scissors ✂️ could cut them.' },
+};
+export const TOOL_CH = Object.values(TOOLS).map(t => t.door).join('');
+export const CHAPTERS = [
+  { id: 1, name: 'The Grey Gallery', emoji: '🖼️', theme: 'gallery', seed: 101, cw: 8, ch: 6, rooms: 3, brushes: 6, smudges: 1, speed: 4.4,
+    gates: [{ color: 0 }, { color: 1 }, { tool: 'key' }, { color: 2 }],
+    story: 'The art gallery has lost all its colours! Smudge, a grumpy grey blob, likes everything grey. Find the paint, open the colour doors, and bring back 6 brushes to paint it bright again.' },
+  { id: 2, name: 'The Crayon Factory', emoji: '🖍️', theme: 'factory', seed: 202, cw: 10, ch: 8, rooms: 4, brushes: 8, smudges: 1, speed: 4.8,
+    gates: [{ color: 0 }, { tool: 'sponge' }, { color: 1 }, { color: 2 }, { tool: 'hammer' }, { color: 3 }],
+    story: 'Smudge got into the crayon factory and the machines went grey! Use paint and your tools — a sponge for goo and a toy hammer for boxes — and find 8 brushes.' },
+  { id: 3, name: 'Rainbow Tower', emoji: '🌈', theme: 'tower', seed: 303, cw: 12, ch: 9, rooms: 5, brushes: 10, smudges: 2, speed: 5.1,
+    gates: [{ color: 0 }, { tool: 'key' }, { color: 1 }, { color: 2 }, { tool: 'scissors' }, { color: 3 }, { tool: 'sponge' }, { color: 4 }, { color: 5 }],
+    story: 'The Rainbow Tower holds every colour in the world — and two Smudges are trying to make it grey! Collect all six colours and 10 brushes to light up the rainbow.' },
+];
 export const WALL_CH = COLORS.map(c => c.wall).join('');
 export const MAX_LEVEL = 40;
 
@@ -29,10 +48,28 @@ export function levelInfo(n) {
 }
 
 export function makeLevel(n) {
-  const R = rng(n * 7919 + 13);
-  const pick = a => a[Math.floor(R() * a.length)];
   const info = levelInfo(n);
-  const { cw, ch } = info;
+  const gates = Array.from({ length: info.doors }, (_, i) => ({ color: i }));
+  return buildMaze({ n, seed: n * 7919 + 13, cw: info.cw, ch: info.ch, gates, brushes: info.brushes, smudges: info.smudges, speed: info.smudgeSpeed, rooms: Math.floor(n / 4), safeStart: false });
+}
+
+/** A chapter: tries seeds from def.seed until the maze is long enough for all its gates and checks out. */
+const chapterCache = new Map();
+export function makeChapter(id) {
+  if (chapterCache.has(id)) return chapterCache.get(id);
+  const def = CHAPTERS.find(c => c.id === id);
+  for (let s = def.seed; s < def.seed + 500; s++) {
+    const L = buildMaze({ n: id, seed: s, cw: def.cw, ch: def.ch, gates: def.gates, brushes: def.brushes, smudges: def.smudges, speed: def.speed, rooms: def.rooms, safeStart: true, strict: true });
+    if (L && checkLevel(L).ok) { L.chapter = def; chapterCache.set(id, L); return L; }
+  }
+  throw new Error('no valid layout for chapter ' + id);
+}
+
+export function buildMaze(o) {
+  const R = rng(o.seed);
+  const pick = a => a[Math.floor(R() * a.length)];
+  const info = { smudgeSpeed: o.speed };
+  const { cw, ch } = o;
   const W = cw * 2 + 1, H = ch * 2 + 1;
   const g = Array.from({ length: H }, () => Array(W).fill('#'));
   const T = (cx, cy) => [cx * 2 + 1, cy * 2 + 1];
@@ -58,7 +95,9 @@ export function makeLevel(n) {
   let exit = 0; dist.forEach((d, i) => { if (d > dist[exit]) exit = i; });
   const path = []; for (let c = exit; c >= 0; c = par[c]) path.unshift(c);
   // 3) colour doors spaced along the main path
-  const k = Math.min(info.doors, Math.max(1, Math.floor((path.length - 1) / 3)));
+  if (o.strict && path.length - 1 < o.gates.length * 3) return null;
+  const gates = o.gates.slice(0, Math.max(1, Math.floor((path.length - 1) / 3)));
+  const k = gates.length;
   const doorEdges = new Map(); // "a-b" -> colour index
   const doorTiles = [];
   for (let i = 0; i < k; i++) {
@@ -67,7 +106,8 @@ export function makeLevel(n) {
     doorEdges.set(`${Math.min(a, b)}-${Math.max(a, b)}`, i);
     const [ax, ay] = T(a % cw, Math.floor(a / cw)), [bx, by] = T(b % cw, Math.floor(b / cw));
     const dx = (ax + bx) / 2, dy = (ay + by) / 2;
-    g[dy][dx] = COLORS[i].door; doorTiles.push({ x: dx, z: dy, color: i });
+    const gt = gates[i];
+    g[dy][dx] = gt.tool ? TOOLS[gt.tool].door : COLORS[gt.color].door; doorTiles.push({ x: dx, z: dy, ...gt });
   }
   // 4) regions: how many doors you pass to reach each cell
   const region = new Array(cw * ch).fill(-1); region[0] = 0; const q2 = [0];
@@ -84,7 +124,22 @@ export function makeLevel(n) {
     const [ax, ay] = T(cx, cy), [bx, by] = T(nx, ny);
     g[(ay + by) / 2][(ax + bx) / 2] = '.'; made++;
   }
-  // 6) buckets: colour i lives in region i (before door i)
+  // 5b) rooms: open rectangles of cells that are all in the same region
+  const roomCells = new Set();
+  for (let t = 0, made = 0; t < 200 && made < (o.rooms || 0); t++) {
+    const rw = 2 + Math.floor(R() * 2), rh = 2;
+    const x0 = Math.floor(R() * (cw - rw + 1)), y0 = Math.floor(R() * (ch - rh + 1));
+    const cells = []; for (let y = y0; y < y0 + rh; y++) for (let x = x0; x < x0 + rw; x++) cells.push(key(x, y));
+    if (cells.some(c => region[c] !== region[cells[0]] || roomCells.has(c) || c === 0)) continue;
+    for (let y = y0; y < y0 + rh; y++) for (let x = x0; x < x0 + rw; x++) {
+      const [tx, ty] = T(x, y);
+      if (x + 1 < x0 + rw) g[ty][tx + 1] = '.';
+      if (y + 1 < y0 + rh) g[ty + 1][tx] = '.';
+      if (x + 1 < x0 + rw && y + 1 < y0 + rh) g[ty + 1][tx + 1] = '.';
+    }
+    cells.forEach(c => roomCells.add(c)); made++;
+  }
+  // 6) items: the bucket or tool for gate i lives in region i (before gate i)
   const used = new Set([0, exit]);
   const cellIn = (r, prefer) => {
     const opts = prefer.filter(c => region[c] === r && !used.has(c));
@@ -93,18 +148,22 @@ export function makeLevel(n) {
     if (c !== null) used.add(c);
     return c;
   };
-  const buckets = [];
-  for (let i = 0; i < k; i++) { const c = cellIn(i, deadEnds); const [x, z] = T(c % cw, Math.floor(c / cw)); buckets.push({ x, z, color: i }); }
+  const buckets = [], tools = [];
+  for (let i = 0; i < k; i++) {
+    const c = cellIn(i, deadEnds); if (c === null) return null;
+    const [x, z] = T(c % cw, Math.floor(c / cw));
+    if (gates[i].tool) tools.push({ x, z, tool: gates[i].tool }); else buckets.push({ x, z, color: gates[i].color });
+  }
   // 7) brushes spread over all regions, in dead ends where possible
   const brushes = [];
-  for (let i = 0; i < info.brushes; i++) {
+  for (let i = 0; i < o.brushes; i++) {
     const c = cellIn(i % (k + 1), deadEnds) ?? cellIn(Math.floor(R() * (k + 1)), deadEnds);
     if (c === null) continue;
     const [x, z] = T(c % cw, Math.floor(c / cw)); brushes.push({ x, z });
   }
   // 8) smudge start: farthest cell in region 1 (behind the first door), so the first part is calm
   const smudges = [];
-  for (let s = 0; s < info.smudges; s++) {
+  for (let s = 0; s < o.smudges; s++) {
     const r = Math.min(k, 1 + s);
     let best = -1; for (let i = 0; i < cw * ch; i++) if (region[i] === r && !used.has(i) && (best < 0 || dist[i] > dist[best] - (s ? 3 : 0))) best = i;
     if (best < 0) continue; used.add(best);
@@ -133,21 +192,25 @@ export function makeLevel(n) {
   const want = Math.floor(paintable.length * 0.28);
   for (let i = 0; i < want && paintable.length; i++) {
     const p = paintable.splice(Math.floor(R() * paintable.length), 1)[0];
-    const maxC = Math.min(p.r, k - 1);
-    const c = R() < 0.6 ? maxC : Math.floor(R() * (maxC + 1));
+    const avail = gates.slice(0, p.r + 1).filter(gt => gt.color !== undefined).map(gt => gt.color);
+    if (!avail.length) continue;
+    const c = R() < 0.6 ? avail[avail.length - 1] : pick(avail);
     g[p.z][p.x] = COLORS[c].wall;
   }
   const [sx, sz] = T(0, 0), [ex, ez] = T(exit % cw, Math.floor(exit / cw));
-  return { n, W, H, map: g.map(r => r.join('')), start: { x: sx, z: sz }, exit: { x: ex, z: ez }, buckets, brushes, smudges, doors: doorTiles, colors: k, info };
+  if (o.safeStart) g[sz][sx] = ':';           // the start tile is a safe spot Smudge never enters
+  const n = o.n;
+  return { tools, n, W, H, map: g.map(r => r.join('')), start: { x: sx, z: sz }, exit: { x: ex, z: ez }, buckets, brushes, smudges, doors: doorTiles, colors: buckets.length, gates: k, info };
 }
 
 /** Floor-like tiles the player can stand on (doors depend on what's open). */
 export const isWall = c => c === '#' || WALL_CH.includes(c);
+export const isToolDoor = c => TOOL_CH.includes(c);
 export const isDoor = c => DOOR_CH.includes(c);
 
 /** Proves a level can be finished: buckets in order, every brush, and the exit. */
 export function checkLevel(L) {
-  const owned = new Set(); let changed = true; let reach = new Set();
+  const owned = new Set(), toolsGot = new Set(); let changed = true; let reach = new Set();
   const bfs = () => {
     const vis = new Set([`${L.start.x},${L.start.z}`]); const q = [[L.start.x, L.start.z]];
     while (q.length) {
@@ -156,6 +219,7 @@ export function checkLevel(L) {
         const nx = x + dx, nz = z + dz, c = L.map[nz]?.[nx]; const kk = `${nx},${nz}`;
         if (!c || vis.has(kk) || isWall(c)) continue;
         if (isDoor(c) && !owned.has(DOOR_CH.indexOf(c))) continue;
+        if (isToolDoor(c) && !toolsGot.has(Object.keys(TOOLS).find(t => TOOLS[t].door === c))) continue;
         vis.add(kk); q.push([nx, nz]);
       }
     }
@@ -164,9 +228,11 @@ export function checkLevel(L) {
   while (changed) {
     changed = false; reach = bfs();
     for (const b of L.buckets) if (reach.has(`${b.x},${b.z}`) && !owned.has(b.color)) { owned.add(b.color); changed = true; }
+    for (const t of L.tools || []) if (reach.has(`${t.x},${t.z}`) && !toolsGot.has(t.tool)) { toolsGot.add(t.tool); changed = true; }
   }
   const brushesOk = L.brushes.every(b => reach.has(`${b.x},${b.z}`));
   const exitOk = reach.has(`${L.exit.x},${L.exit.z}`);
   // every painted wall must use a colour whose bucket comes before it
-  return { ok: brushesOk && exitOk && owned.size === L.colors, brushesOk, exitOk, colors: owned.size };
+  const toolsOk = (L.tools || []).every(t => toolsGot.has(t.tool));
+  return { ok: brushesOk && exitOk && owned.size === L.colors && toolsOk, brushesOk, exitOk, toolsOk, colors: owned.size };
 }
