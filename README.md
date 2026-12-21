@@ -123,7 +123,7 @@ A gentle sandbox to help a young child feel comfortable with clouds, rain and th
 - **Hold 🏠** to leave.
 
 ## 🎨 Paint Pals
-An original, kid-friendly paint maze in the Cheddar Chase style: tall maze walls with a close camera behind you, story chapters, tools and a gentle chaser. The world has lost its colours — paint it back!
+An original, kid-friendly paint maze with story chapters like Cheddar Chase, an overhead maze view, tools and a gentle chaser. The world has lost its colours — paint it back!
 - **4 chapters** (each unlocks the next): 🖼️ The Grey Gallery (3 colours + key, 6 brushes), 🖍️ The Crayon Factory (4 colours + sponge + toy hammer, 8 brushes), 🌈 Rainbow Tower (all 6 colours + key, scissors, sponge, 10 brushes, two Smudges), 🏰 Smudge's Cloud Castle (all colours + all four tools, 12 brushes, two Smudges). Each has a story card, its own look (gallery paintings, giant crayons, tower flags) that gets its colour back as you find paint.
 - **Paint buckets 🪣** — pick one up to hold that colour; all walls of that colour come back. **Colour doors** open when you walk in with the same colour.
 - **Tool doors** — 🔑 golden key → locked door, 🧽 sponge → grey goo wall, 🔨 toy hammer → cardboard boxes, ✂️ scissors → ribbon gate. Tools are kept.

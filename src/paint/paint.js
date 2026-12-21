@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import * as M from '../engine/models.js';
 import { makeLevel, makeChapter, COLORS, DOOR_CH, WALL_CH, TOOLS, TOOL_CH, isWall } from './gen.js';
 
-const TILE = 4, WALL_H = 6, R = 0.65, GREY = new THREE.Color('#a7abb3');
+const TILE = 4, WALL_H = 2.6, R = 0.65, GREY = new THREE.Color('#a7abb3');
 const box = (w, h, d, mat) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.castShadow = true; m.receiveShadow = true; return m; };
 const flat = (c, extra = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.8, flatShading: true, ...extra });
 
@@ -30,7 +30,7 @@ export class PaintGame {
     this.checkpoint = s.clone();
     this.avatar = M.makeAvatar(app.profile.avatar); this.scene.add(this.avatar);
     this.player = { pos: s.clone(), vel: new THREE.Vector3(), yaw: Math.PI };
-    this.camYaw = Math.PI; this.camPitch = 0.35; this.camDist = 9;
+    this.camYaw = 0; this.camPitch = 0.9; this.camDist = 19;
     // a small bucket in the stickman's hand shows the colour you are holding
     this.handBucket = this.makeBucket('#ffffff', 0.45); this.handBucket.position.set(0.75, 1.0, 0.3); this.handBucket.visible = false; this.avatar.add(this.handBucket);
     this.buildHud();
@@ -175,7 +175,7 @@ export class PaintGame {
         const frame = box(2.2, 1.6, 0.12, flat('#b08a3e', { metalness: 0.4, roughness: 0.5 })); g.add(frame);
         const canvas = box(1.9, 1.3, 0.14, flat(GREY.clone())); mats.push(canvas.material); g.add(canvas);
         const blob = new THREE.Mesh(new THREE.CircleGeometry(0.4, 16), flat(GREY.clone())); blob.position.set(0.3, 0.1, 0.08); mats.push(blob.material); g.add(blob);
-        g.position.set(c.x + sp.dx * (TILE / 2 + 0.07), 2.8, c.z + sp.dz * (TILE / 2 + 0.07));
+        g.position.set(c.x + sp.dx * (TILE / 2 + 0.07), 1.5, c.z + sp.dz * (TILE / 2 + 0.07));
         g.rotation.y = Math.atan2(sp.dx, sp.dz);
       } else if (this.theme === 'factory') {
         // a giant crayon standing on the wall top
@@ -399,8 +399,8 @@ export class PaintGame {
     if (this.paused || this.finished) return;
     this.time += dt; this.grace = Math.max(0, this.grace - dt); this.doorHintT = (this.doorHintT || 0) - dt;
     const look = this.input.consumeLook();
-    this.camYaw -= look.dx; this.camPitch = Math.max(-0.3, Math.min(1.1, this.camPitch + look.dy));
-    if (this.input.zoom) { this.camDist = Math.max(4, Math.min(14, this.camDist + this.input.zoom)); this.input.zoom = 0; }
+    this.camYaw -= look.dx; this.camPitch = Math.max(0.45, Math.min(1.3, this.camPitch + look.dy));
+    if (this.input.zoom) { this.camDist = Math.max(8, Math.min(26, this.camDist + this.input.zoom)); this.input.zoom = 0; }
     this.updatePlayer(dt);
     this.tryDoors();
     this.hidden = this.isHidden();
@@ -474,20 +474,11 @@ export class PaintGame {
     this.avatar.position.copy(p.pos); this.avatar.rotation.y = p.yaw;
     M.animateAvatar(this.avatar, Math.min(1, Math.hypot(p.vel.x, p.vel.z) / 11), true, dt);
   }
-  updateCamera(dt = 1 / 60) {
-    const p = this.player.pos, target = new THREE.Vector3(p.x, 2.3, p.z);
+  updateCamera() {
+    // overhead maze view: low walls, camera up high so you can see the maze around you
+    const p = this.player.pos, target = new THREE.Vector3(p.x, 2, p.z);
     const dir = new THREE.Vector3(Math.sin(this.camYaw) * Math.cos(this.camPitch), Math.sin(this.camPitch), Math.cos(this.camYaw) * Math.cos(this.camPitch));
-    const solid = (x, y, z) => y < WALL_H && this.blocked(Math.floor(x / TILE), Math.floor(z / TILE));
-    let dist = this.camDist;
-    for (let t = 0.3; t <= this.camDist; t += 0.25) {
-      const q = target.clone().addScaledVector(dir, t);
-      if (solid(q.x, q.y, q.z) || solid(q.x + 0.25, q.y, q.z) || solid(q.x - 0.25, q.y, q.z) || solid(q.x, q.y, q.z + 0.25) || solid(q.x, q.y, q.z - 0.25)) { dist = Math.max(0.8, t - 0.35); break; }
-    }
-    this.camDistSmooth = this.camDistSmooth ? (dist < this.camDistSmooth ? dist : this.camDistSmooth + (dist - this.camDistSmooth) * Math.min(1, dt * 4)) : dist;
-    const pos = target.clone().addScaledVector(dir, this.camDistSmooth);
-    pos.y = Math.min(pos.y, WALL_H - 0.35);
-    this.camera.position.copy(pos); this.camera.lookAt(target);
-    this.avatar.visible = this.camDistSmooth > 1.4;
+    this.camera.position.copy(target).addScaledVector(dir, this.camDist); this.camera.lookAt(target);
   }
   updateFx(dt) {
     for (let i = this.fx.length - 1; i >= 0; i--) {
