@@ -199,7 +199,7 @@ class App {
           <button class="gamecard paint" data-a="paint">
             <h2>🎨 Paint Pals</h2>
             <p>Paint the grey maze back to colour! Open colour doors, hide by your colour from Smudge, and find every brush.</p>
-            <p style="margin-top:6px;font-size:14px">${Object.keys(this.paintState.chapters).length ? `${Object.values(this.paintState.chapters).filter(c => c.done).length}/3 chapters painted` : 'New!'}</p>
+            <p style="margin-top:6px;font-size:14px">${Object.keys(this.paintState.chapters).length ? `${Object.values(this.paintState.chapters).filter(c => c.done).length}/${PAINT_CH.length} chapters painted` : 'New!'}</p>
             <span class="btn play" style="display:inline-block">▶ Play</span>
           </button>
         </div>

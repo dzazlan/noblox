@@ -30,6 +30,9 @@ export const CHAPTERS = [
   { id: 3, name: 'Rainbow Tower', emoji: '🌈', theme: 'tower', seed: 303, cw: 12, ch: 9, rooms: 5, brushes: 10, smudges: 2, speed: 5.1,
     gates: [{ color: 0 }, { tool: 'key' }, { color: 1 }, { color: 2 }, { tool: 'scissors' }, { color: 3 }, { tool: 'sponge' }, { color: 4 }, { color: 5 }],
     story: 'The Rainbow Tower holds every colour in the world — and two Smudges are trying to make it grey! Collect all six colours and 10 brushes to light up the rainbow.' },
+  { id: 4, name: "Smudge's Cloud Castle", emoji: '🏰', theme: 'castle', seed: 404, cw: 13, ch: 10, rooms: 6, brushes: 12, smudges: 2, speed: 5.3,
+    gates: [{ color: 0 }, { tool: 'key' }, { color: 1 }, { tool: 'sponge' }, { color: 2 }, { tool: 'hammer' }, { color: 3 }, { tool: 'scissors' }, { color: 4 }, { color: 5 }],
+    story: 'This is where Smudge lives — a big grey castle in the clouds! Use every colour and every tool to find 12 brushes and paint the whole castle like a rainbow.' },
 ];
 export const WALL_CH = COLORS.map(c => c.wall).join('');
 export const MAX_LEVEL = 40;

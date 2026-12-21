@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import * as M from '../engine/models.js';
 import { makeLevel, makeChapter, COLORS, DOOR_CH, WALL_CH, TOOLS, TOOL_CH, isWall } from './gen.js';
 
-const TILE = 4, WALL_H = 2.6, R = 0.65, GREY = new THREE.Color('#a7abb3');
+const TILE = 4, WALL_H = 6, R = 0.65, GREY = new THREE.Color('#a7abb3');
 const box = (w, h, d, mat) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.castShadow = true; m.receiveShadow = true; return m; };
 const flat = (c, extra = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.8, flatShading: true, ...extra });
 
@@ -30,8 +30,8 @@ export class PaintGame {
     this.checkpoint = s.clone();
     this.avatar = M.makeAvatar(app.profile.avatar); this.scene.add(this.avatar);
     this.player = { pos: s.clone(), vel: new THREE.Vector3(), yaw: Math.PI };
-    this.camYaw = 0; this.camPitch = 0.9; this.camDist = 19;
-    // a small bucket in the avatar's hand shows the colour you are holding
+    this.camYaw = Math.PI; this.camPitch = 0.35; this.camDist = 9;
+    // a small bucket in the stickman's hand shows the colour you are holding
     this.handBucket = this.makeBucket('#ffffff', 0.45); this.handBucket.position.set(0.75, 1.0, 0.3); this.handBucket.visible = false; this.avatar.add(this.handBucket);
     this.buildHud();
     this.toast(this.chapter ? `${this.chapter.emoji} ${this.chapter.name} — find the red paint bucket 🪣 first!` : this.n === 1 ? 'Find the red paint bucket 🪣 and open the red door!' : `Level ${this.n} — find ${this.L.brushes.length} brushes 🖌️`, 3.5);
@@ -44,7 +44,8 @@ export class PaintGame {
   build() {
     const s = this.scene, L = this.L;
     const TH = { maze: { bg: '#e9f6ff', wall: '#c4cad4', floorA: '#f4f2ee', floorB: '#e8e5df' }, gallery: { bg: '#f3efe8', wall: '#d6d0c4', floorA: '#e9dcc6', floorB: '#dccdb4' },
-      factory: { bg: '#e6eef5', wall: '#bfc5cf', floorA: '#e8ecf0', floorB: '#d9dee5' }, tower: { bg: '#eef0ff', wall: '#d2d4e4', floorA: '#f2f2fb', floorB: '#e4e4f3' } }[this.theme];
+      factory: { bg: '#e6eef5', wall: '#bfc5cf', floorA: '#e8ecf0', floorB: '#d9dee5' }, tower: { bg: '#eef0ff', wall: '#d2d4e4', floorA: '#f2f2fb', floorB: '#e4e4f3' },
+      castle: { bg: '#e6ebf5', wall: '#c3c9d6', floorA: '#e9ecf2', floorB: '#d8dde7' } }[this.theme];
     this.TH = TH;
     s.background = new THREE.Color(TH.bg); s.fog = new THREE.Fog(TH.bg, 70, 170);
     s.add(new THREE.HemisphereLight('#ffffff', '#b9c4d6', 1.3));
@@ -174,7 +175,7 @@ export class PaintGame {
         const frame = box(2.2, 1.6, 0.12, flat('#b08a3e', { metalness: 0.4, roughness: 0.5 })); g.add(frame);
         const canvas = box(1.9, 1.3, 0.14, flat(GREY.clone())); mats.push(canvas.material); g.add(canvas);
         const blob = new THREE.Mesh(new THREE.CircleGeometry(0.4, 16), flat(GREY.clone())); blob.position.set(0.3, 0.1, 0.08); mats.push(blob.material); g.add(blob);
-        g.position.set(c.x + sp.dx * (TILE / 2 + 0.07), 1.5, c.z + sp.dz * (TILE / 2 + 0.07));
+        g.position.set(c.x + sp.dx * (TILE / 2 + 0.07), 2.8, c.z + sp.dz * (TILE / 2 + 0.07));
         g.rotation.y = Math.atan2(sp.dx, sp.dz);
       } else if (this.theme === 'factory') {
         // a giant crayon standing on the wall top
@@ -182,6 +183,10 @@ export class PaintGame {
         const tip = new THREE.Mesh(new THREE.ConeGeometry(0.55, 0.9, 12), flat(GREY.clone())); tip.position.y = 2.65; mats.push(tip.material); g.add(tip);
         const label = new THREE.Mesh(new THREE.CylinderGeometry(0.57, 0.57, 0.9, 12), flat('#f4f2ee')); label.position.y = 1.1; g.add(label);
         g.position.set(c.x, WALL_H, c.z);
+      } else if (this.theme === 'castle') {
+        // castle battlements on the wall top, grey until you find that colour
+        for (const ox of [-1.2, 0, 1.2]) { const b = box(0.9, 0.9, 0.9, flat(GREY.clone())); b.position.set(ox, 0.45, 0); mats.push(b.material); g.add(b); }
+        g.position.set(c.x, WALL_H, c.z); g.rotation.y = sp.dx ? Math.PI / 2 : 0;
       } else if (this.theme === 'tower') {
         // a little flag on the wall top
         const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.2, 6), flat('#ffffff')); pole.position.y = 1.1; g.add(pole);
@@ -220,13 +225,9 @@ export class PaintGame {
     return g;
   }
   makeSmudge() {
-    // plain grey blob with small dot eyes — nothing scary
-    const g = new THREE.Group();
-    const mat = flat('#8d929b', { roughness: 0.6 });
-    const body = new THREE.Mesh(new THREE.IcosahedronGeometry(1.1, 2), mat); body.scale.set(1, 0.85, 1); body.position.y = 1.0; body.castShadow = true; g.add(body);
-    for (let i = 0; i < 5; i++) { const blob = new THREE.Mesh(new THREE.IcosahedronGeometry(0.35, 1), mat); const a = i / 5 * Math.PI * 2; blob.position.set(Math.cos(a) * 0.9, 0.25, Math.sin(a) * 0.9); g.add(blob); }
-    for (const sx of [-0.32, 0.32]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 6), flat('#1a1a1a')); e.position.set(sx, 1.25, 0.95); g.add(e); }
-    g.userData.body = body;
+    // a tall grey stickman, like a pencil drawing — plain round head, small dot eyes, nothing else
+    const g = makeStickman({ ink: '#7d828c', head: '#d9dce1', eye: '#2a2c31' });
+    g.scale.setScalar(1.35);
     return g;
   }
 
@@ -377,10 +378,10 @@ export class PaintGame {
       else { const st = Math.min(d, speed * dt); s.pos.x += dx / d * st; s.pos.z += dz / d * st; s.mesh.rotation.y = Math.atan2(dx, dz); moving = true; }
     }
     s.mesh.position.copy(s.pos);
-    const b = s.mesh.userData.body; const wob = Math.sin(this.time * (moving ? 9 : 3));
-    b.scale.set(1 + wob * 0.05, 0.85 - wob * 0.05, 1 + wob * 0.05);
+    animateStickman(s.mesh, moving ? Math.min(1, speed / 6) : 0, dt);
+    s.mesh.position.y += 0;
     // caught → gentle grey splat back to the last bucket
-    if (this.grace <= 0 && !this.onSafe() && this.near(s.pos, 1.5)) this.splat();
+    if (this.grace <= 0 && !this.onSafe() && !this.hidden && this.near(s.pos, 1.5)) this.splat();
   }
   splat() {
     this.splats++; this.grace = 2.5;
@@ -398,8 +399,8 @@ export class PaintGame {
     if (this.paused || this.finished) return;
     this.time += dt; this.grace = Math.max(0, this.grace - dt); this.doorHintT = (this.doorHintT || 0) - dt;
     const look = this.input.consumeLook();
-    this.camYaw -= look.dx; this.camPitch = Math.max(0.45, Math.min(1.3, this.camPitch + look.dy));
-    if (this.input.zoom) { this.camDist = Math.max(8, Math.min(26, this.camDist + this.input.zoom)); this.input.zoom = 0; }
+    this.camYaw -= look.dx; this.camPitch = Math.max(-0.3, Math.min(1.1, this.camPitch + look.dy));
+    if (this.input.zoom) { this.camDist = Math.max(4, Math.min(14, this.camDist + this.input.zoom)); this.input.zoom = 0; }
     this.updatePlayer(dt);
     this.tryDoors();
     this.hidden = this.isHidden();
@@ -434,8 +435,15 @@ export class PaintGame {
     if (this.input.consumeUse() && act && act.go) act.go();
     this.setGhost(this.hidden);
     this.updateFx(dt);
-    this.updateCamera();
+    this.updateCamera(dt);
+    this.updateChaseFx(dt);
     this.renderHud();
+  }
+  updateChaseFx(dt) {
+    let closest = 999, chasing = false;
+    for (const s of this.smudges) { if (s.state === 'chase') { chasing = true; closest = Math.min(closest, s.pos.distanceTo(this.player.pos)); } }
+    if (chasing) { this.heartT = (this.heartT || 0) - dt; if (this.heartT <= 0) { this.heartT = closest < 12 ? 0.6 : 0.9; this.sound.heartbeat(closest < 12 ? 0.12 : 0.07); } }
+    if (this.ui.vignette) this.ui.vignette.style.opacity = chasing ? (Math.max(0, 1 - closest / 26) * 0.55).toFixed(2) : '0';
   }
   setGhost(on) {
     if (this.ghost === on) return; this.ghost = on;
@@ -466,10 +474,20 @@ export class PaintGame {
     this.avatar.position.copy(p.pos); this.avatar.rotation.y = p.yaw;
     M.animateAvatar(this.avatar, Math.min(1, Math.hypot(p.vel.x, p.vel.z) / 11), true, dt);
   }
-  updateCamera() {
-    const p = this.player.pos, target = new THREE.Vector3(p.x, 2, p.z);
+  updateCamera(dt = 1 / 60) {
+    const p = this.player.pos, target = new THREE.Vector3(p.x, 2.3, p.z);
     const dir = new THREE.Vector3(Math.sin(this.camYaw) * Math.cos(this.camPitch), Math.sin(this.camPitch), Math.cos(this.camYaw) * Math.cos(this.camPitch));
-    this.camera.position.copy(target).addScaledVector(dir, this.camDist); this.camera.lookAt(target);
+    const solid = (x, y, z) => y < WALL_H && this.blocked(Math.floor(x / TILE), Math.floor(z / TILE));
+    let dist = this.camDist;
+    for (let t = 0.3; t <= this.camDist; t += 0.25) {
+      const q = target.clone().addScaledVector(dir, t);
+      if (solid(q.x, q.y, q.z) || solid(q.x + 0.25, q.y, q.z) || solid(q.x - 0.25, q.y, q.z) || solid(q.x, q.y, q.z + 0.25) || solid(q.x, q.y, q.z - 0.25)) { dist = Math.max(0.8, t - 0.35); break; }
+    }
+    this.camDistSmooth = this.camDistSmooth ? (dist < this.camDistSmooth ? dist : this.camDistSmooth + (dist - this.camDistSmooth) * Math.min(1, dt * 4)) : dist;
+    const pos = target.clone().addScaledVector(dir, this.camDistSmooth);
+    pos.y = Math.min(pos.y, WALL_H - 0.35);
+    this.camera.position.copy(pos); this.camera.lookAt(target);
+    this.avatar.visible = this.camDistSmooth > 1.4;
   }
   updateFx(dt) {
     for (let i = this.fx.length - 1; i >= 0; i--) {
@@ -513,10 +531,39 @@ export class PaintGame {
   persist() {}
   resize() { this.camera.aspect = innerWidth / innerHeight; this.camera.updateProjectionMatrix(); }
   dispose() {
+    if (this.ui.vignette) this.ui.vignette.style.opacity = '0';
     for (const el of [this.ui.splat, this.ui.phide]) if (el) { el.style.display = 'none'; el.classList.remove('show'); }
     this.ui.use.classList.remove('show'); this.ui.prompt.classList.remove('show');
     clearTimeout(this.toastTimer); window.__paint = null;
   }
+}
+
+/** A simple stickman: thick dark lines, round head with small dot eyes. Arms and legs swing from pivots. */
+function makeStickman(o = {}) {
+  const g = new THREE.Group();
+  const ink = new THREE.MeshStandardMaterial({ color: o.ink || '#23252b', roughness: 0.6 });
+  const limb = (len, r = 0.13) => { const m = new THREE.Mesh(new THREE.CapsuleGeometry(r, len, 4, 8), ink); m.castShadow = true; return m; };
+  const pivot = (x, y) => { const p = new THREE.Group(); p.position.set(x, y, 0); g.add(p); return p; };
+  const body = limb(1.1, 0.15); body.position.y = 1.85; g.add(body);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.48, 18, 14), new THREE.MeshStandardMaterial({ color: o.head || '#ffffff', roughness: 0.5 })); head.position.y = 2.95; head.castShadow = true; g.add(head);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.48, 0.07, 8, 24), ink); ring.position.y = 2.95; g.add(ring);
+  const eyeMat = new THREE.MeshStandardMaterial({ color: o.eye || '#23252b' });
+  for (const sx of [-0.16, 0.16]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), eyeMat); e.position.set(sx, 3.0, 0.45); g.add(e); }
+  const legL = pivot(-0.14, 1.3), legR = pivot(0.14, 1.3), armL = pivot(-0.18, 2.3), armR = pivot(0.18, 2.3);
+  for (const [p, len] of [[legL, 1.0], [legR, 1.0], [armL, 0.85], [armR, 0.85]]) { const l = limb(len); l.position.y = -len / 2 - 0.08; p.add(l); }
+  const handR = new THREE.Group(); handR.position.y = -0.95; armR.add(handR);
+  armL.rotation.z = -0.25; armR.rotation.z = 0.25;
+  g.userData = { legL, legR, armL, armR, handR, t: 0 };
+  return g;
+}
+function animateStickman(g, speed, dt) {
+  const u = g.userData; u.t += dt * (4 + speed * 9);
+  const sw = Math.sin(u.t) * 0.8 * speed;
+  u.legL.rotation.x = sw; u.legR.rotation.x = -sw;
+  u.armL.rotation.x = -sw * 0.8; u.armR.rotation.x = sw * 0.5;
+  u.bob = Math.abs(Math.cos(u.t)) * 0.08 * speed;
+  for (const c of g.children) if (c.userData.baseY === undefined) c.userData.baseY = c.position.y;
+  for (const c of g.children) c.position.y = c.userData.baseY + u.bob;
 }
 
 function emojiTex(e) {
