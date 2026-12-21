@@ -225,9 +225,9 @@ export class PaintGame {
     return g;
   }
   makeSmudge() {
-    // a tall grey stickman, like a pencil drawing — plain round head, small dot eyes, nothing else
-    const g = makeStickman({ ink: '#7d828c', head: '#d9dce1', eye: '#2a2c31' });
-    g.scale.setScalar(1.35);
+    // a bold black stick figure with a blank round head
+    const g = makeStickman();
+    g.scale.setScalar(1.2);
     return g;
   }
 
@@ -538,32 +538,55 @@ export class PaintGame {
   }
 }
 
-/** A simple stickman: thick dark lines, round head with small dot eyes. Arms and legs swing from pivots. */
+/** Smudge's look: a bold black stick figure — hollow round head (white inside, thick black rim, no face),
+ *  a body that widens towards the hips, thick arms with round fists, bent knees and wedge feet. */
 function makeStickman(o = {}) {
   const g = new THREE.Group();
-  const ink = new THREE.MeshStandardMaterial({ color: o.ink || '#23252b', roughness: 0.6 });
-  const limb = (len, r = 0.13) => { const m = new THREE.Mesh(new THREE.CapsuleGeometry(r, len, 4, 8), ink); m.castShadow = true; return m; };
-  const pivot = (x, y) => { const p = new THREE.Group(); p.position.set(x, y, 0); g.add(p); return p; };
-  const body = limb(1.1, 0.15); body.position.y = 1.85; g.add(body);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.48, 18, 14), new THREE.MeshStandardMaterial({ color: o.head || '#ffffff', roughness: 0.5 })); head.position.y = 2.95; head.castShadow = true; g.add(head);
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.48, 0.07, 8, 24), ink); ring.position.y = 2.95; g.add(ring);
-  const eyeMat = new THREE.MeshStandardMaterial({ color: o.eye || '#23252b' });
-  for (const sx of [-0.16, 0.16]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), eyeMat); e.position.set(sx, 3.0, 0.45); g.add(e); }
-  const legL = pivot(-0.14, 1.3), legR = pivot(0.14, 1.3), armL = pivot(-0.18, 2.3), armR = pivot(0.18, 2.3);
-  for (const [p, len] of [[legL, 1.0], [legR, 1.0], [armL, 0.85], [armR, 0.85]]) { const l = limb(len); l.position.y = -len / 2 - 0.08; p.add(l); }
-  const handR = new THREE.Group(); handR.position.y = -0.95; armR.add(handR);
-  armL.rotation.z = -0.25; armR.rotation.z = 0.25;
-  g.userData = { legL, legR, armL, armR, handR, t: 0 };
+  const ink = new THREE.MeshStandardMaterial({ color: o.ink || '#16171b', roughness: 0.55 });
+  const cap = (r, len) => { const m = new THREE.Mesh(new THREE.CapsuleGeometry(r, len, 4, 10), ink); m.castShadow = true; return m; };
+  const pivot = (parent, x, y, z = 0) => { const p = new THREE.Group(); p.position.set(x, y, z); parent.add(p); return p; };
+  const rig = new THREE.Group(); g.add(rig);
+  // body: narrow at the neck, wide at the hips
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.42, 1.5, 14), ink); body.position.y = 2.0; body.castShadow = true; rig.add(body);
+  const hips = new THREE.Mesh(new THREE.SphereGeometry(0.42, 14, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), ink); hips.position.y = 1.25; hips.castShadow = true; rig.add(hips);
+  const neck = cap(0.1, 0.35); neck.position.y = 2.9; rig.add(neck);
+  // hollow-looking head: white ball inside a slightly bigger black shell seen from the back = a thick rim from every side
+  const head = new THREE.Group(); head.position.y = 3.55; rig.add(head);
+  const face = new THREE.Mesh(new THREE.SphereGeometry(0.56, 24, 18), new THREE.MeshStandardMaterial({ color: o.head || '#ffffff', emissive: '#d8d8d8', roughness: 0.9 })); head.add(face);
+  const rim = new THREE.Mesh(new THREE.SphereGeometry(0.64, 24, 18), new THREE.MeshBasicMaterial({ color: o.ink || '#16171b', side: THREE.BackSide })); head.add(rim);
+  // legs: hip → knee → foot
+  const leg = x => {
+    const hip = pivot(rig, x, 1.2);
+    const thigh = cap(0.15, 0.55); thigh.position.y = -0.4; hip.add(thigh);
+    const knee = pivot(hip, 0, -0.8);
+    const shin = cap(0.14, 0.5); shin.position.y = -0.36; knee.add(shin);
+    const foot = new THREE.Mesh(new THREE.SphereGeometry(0.26, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), ink);
+    foot.scale.set(0.9, 0.7, 1.7); foot.position.set(0, -0.72, 0.18); foot.castShadow = true; knee.add(foot);
+    return { hip, knee };
+  };
+  const L = leg(-0.2), Rr = leg(0.2);
+  // arms: shoulder → elbow → round fist
+  const arm = x => {
+    const sh = pivot(rig, x, 2.65);
+    const up = cap(0.11, 0.45); up.position.y = -0.32; sh.add(up);
+    const el = pivot(sh, 0, -0.65);
+    const lo = cap(0.1, 0.4); lo.position.y = -0.28; el.add(lo);
+    const fist = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 10), ink); fist.scale.set(1, 1.1, 1); fist.position.y = -0.62; fist.castShadow = true; el.add(fist);
+    return { sh, el };
+  };
+  const AL = arm(-0.22), AR = arm(0.22);
+  AL.sh.rotation.z = -0.35; AR.sh.rotation.z = 0.35;
+  g.userData = { rig, L, R: Rr, AL, AR, t: 0 };
   return g;
 }
 function animateStickman(g, speed, dt) {
-  const u = g.userData; u.t += dt * (4 + speed * 9);
-  const sw = Math.sin(u.t) * 0.8 * speed;
-  u.legL.rotation.x = sw; u.legR.rotation.x = -sw;
-  u.armL.rotation.x = -sw * 0.8; u.armR.rotation.x = sw * 0.5;
-  u.bob = Math.abs(Math.cos(u.t)) * 0.08 * speed;
-  for (const c of g.children) if (c.userData.baseY === undefined) c.userData.baseY = c.position.y;
-  for (const c of g.children) c.position.y = c.userData.baseY + u.bob;
+  const u = g.userData; u.t += dt * (3 + speed * 9);
+  const s = Math.sin(u.t), sw = s * 0.75 * speed;
+  u.L.hip.rotation.x = sw; u.R.hip.rotation.x = -sw;
+  u.L.knee.rotation.x = Math.max(0, -s) * 0.9 * speed + 0.08; u.R.knee.rotation.x = Math.max(0, s) * 0.9 * speed + 0.08;
+  u.AL.sh.rotation.x = -sw * 1.1; u.AR.sh.rotation.x = sw * 1.1;
+  u.AL.el.rotation.x = -0.5 - Math.abs(sw) * 0.4; u.AR.el.rotation.x = -0.5 - Math.abs(sw) * 0.4;
+  u.rig.position.y = Math.abs(Math.cos(u.t)) * 0.1 * speed;
 }
 
 function emojiTex(e) {

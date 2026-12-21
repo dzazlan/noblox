@@ -128,6 +128,6 @@ An original, kid-friendly paint maze in the Cheddar Chase style: tall maze walls
 - **Paint buckets 🪣** — pick one up to hold that colour; all walls of that colour come back. **Colour doors** open when you walk in with the same colour.
 - **Tool doors** — 🔑 golden key → locked door, 🧽 sponge → grey goo wall, 🔨 toy hammer → cardboard boxes, ✂️ scissors → ribbon gate. Tools are kept.
 - **Hide by colour 🫥** — stand still next to a wall of your colour and Smudge can't see you. The **green circle** at the start is a safe spot Smudge never enters.
-- **Smudge 🩶** — a tall grey pencil stickman (plain head, dot eyes) who likes things grey. Hiding really works: while you're hidden it walks right past you. If it reaches you: a soft grey splat back to your last bucket; you keep your brushes.
+- **Smudge 🩶** — a bold black stick figure with a blank round head who likes things grey. Hiding really works: while you're hidden it walks right past you. If it reaches you: a soft grey splat back to your last bucket; you keep your brushes.
 - **Find every brush 🖌️**, then the **rainbow exit 🌈**. Stars for no splats.
 - **🎲 Bonus mazes** — 40 extra generated mazes.
