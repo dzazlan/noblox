@@ -140,3 +140,6 @@ An original island-hopping flight game in the spirit of Roblox flight sims (own 
 - **Landing ratings** by sink rate (⭐⭐⭐ butter), a **logbook** (landings, butter landings, airports visited, flights between airports) and a minimap.
 - Gentle failures: wheels up, too hard, too steep, or a land plane in the water → a puff of smoke and back to the airport. No multiplayer or chat.
 
+### Sky Islands aircraft (Dec 2026 overhaul)
+All 9 aircraft have been rebuilt as original custom-mesh models with real-world proportions: airfoil wings with moving control surfaces, hollow-intake engines with spinning fans, animated retracting gear, PBR materials, sky reflections, baked AO and original airline liveries. See FLEET_CHECKLIST.md. QC viewer: `tools/craft.html?id=twinjet`.
+The tests also caught and fixed two older physics bugs: the bank-leveling sign, which flipped seaplanes on waves, and the seaplane lift-off hand-off.

@@ -119,3 +119,6 @@ _Last updated: 12 Dec 2026_
 - `src/flight/flight.js`: FlightGame (kind 'flight'). Planes: thrust − drag(v²) + lift capped at 1.12 g (so the plane goes where the nose points), keel damping, bank-to-turn, stall nose-drop, ground steering/rotation/brakes/reverse, alt hold. Helicopter: collective = throttle (0.5 hovers), stick tilts. Touchdown checks sink rate, bank, pitch, gear and surface; landing rating + logbook. Chase/cockpit/free cameras; engine sound; minimap.
 - Save key `flight`: logbook. Test: `tests/flighttest.mjs` — 13 checks.
 
+### Sky Islands aircraft (Dec 2026 overhaul)
+All 9 aircraft have been rebuilt as original custom-mesh models with real-world proportions: airfoil wings with moving control surfaces, hollow-intake engines with spinning fans, animated retracting gear, PBR materials, sky reflections, baked AO and original airline liveries. See FLEET_CHECKLIST.md. QC viewer: `tools/craft.html?id=twinjet`.
+The tests also caught and fixed two older physics bugs: the bank-leveling sign, which flipped seaplanes on waves, and the seaplane lift-off hand-off.
